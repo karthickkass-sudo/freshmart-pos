@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
+<meta name="theme-color" content="#0F6E56"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="FreshMart"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<title>FreshMart POS</title>
+
+<!-- PWA Manifest inline -->
+<script>
+const manifest = {
+  name: "FreshMart POS",
+  short_name: "FreshMart",
+  description: "Supermarket Billing & Inventory Management",
+  start_url: "./",
+  display: "standalone",
+  background_color: "#F2F5F2",
+  theme_color: "#0F6E56",
+  orientation: "portrait",
+  icons: [
+    { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%230F6E56'/><text y='140' x='96' font-size='120' text-anchor='middle'>🛒</text></svg>", sizes: "192x192", type: "image/svg+xml" },
+    { src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%230F6E56'/><text y='380' x='256' font-size='320' text-anchor='middle'>🛒</text></svg>", sizes: "512x512", type: "image/svg+xml" }
+  ]
+};
+const blob = new Blob([JSON.stringify(manifest)], {type:"application/json"});
+const manifestURL = URL.createObjectURL(blob);
+const link = document.createElement('link');
+link.rel = 'manifest'; link.href = manifestURL;
+document.head.appendChild(link);
+</script>
+
+<!-- SheetJS for Excel export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<!-- React + Recharts -->
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/recharts@2.8.0/umd/Recharts.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet"/>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --green: #0F6E56; --green-light: #1D9E75; --green-bg: #E1F5EE; --green-mid: #C0E8D8;
+    --blue: #185FA5; --blue-light: #3266AD; --blue-bg: #E6F1FB;
+    --amber: #854F0B; --amber-bg: #FAEEDA; --amber-border: #FAC775;
+    --red: #A32D2D; --red-bg: #FCEBEB; --red-border: #F7C1C1;
+    --gray: #555; --gray-bg: #F0F4F0; --gray-border: #E0E0E0;
+    --white: #FFFFFF; --bg: #F2F5F2; --card: #FFFFFF;
+    --border: #E8EDE8; --text: #1A1A1A; --text2: #555; --text3: #888; --text4: #bbb;
+    --nav-h: 60px; --bottom-h: 64px; --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --radius: 14px; --radius-sm: 8px; --shadow: 0 2px 12px rgba(0,0,0,0.08);
+    --font: 'Nunito', sans-serif;
+  }
+  html { height: 100%; }
+  body { font-family: var(--font); font-size: 14px; color: var(--text); height: 100%; margin: 0; }
+  /* Auth wrapper — full screen, scrollable, no clipping */
+  #auth-root { position: fixed; inset: 0; z-index: 9999; overflow-y: auto; background: transparent; }
+  /* height must be set so children can use min-height:100% */
+  #auth-root > * { min-height: 100vh; min-height: 100dvh; }
+  /* Main app shell */
+  #app-root { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  @media (min-width: 480px) {
+    #app-root { max-width: 430px; margin: 0 auto; box-shadow: 0 0 40px rgba(0,0,0,0.15); }
+  }
+  input, select, textarea { font-family: var(--font); }
+  button { font-family: var(--font); cursor: pointer; }
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  /* Scrollbars */
+  ::-webkit-scrollbar { width: 3px; height: 3px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 2px; }
+
+  /* Shared components */
+  .page { flex: 1; overflow-y: auto; padding: 16px 14px; padding-bottom: calc(var(--bottom-h) + var(--safe-bottom) + 16px); }
+  .card { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); padding: 14px; }
+  .card-sm { background: var(--card); border-radius: 10px; border: 1px solid var(--border); padding: 10px 12px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none; border-radius: 10px; padding: 10px 18px; font-size: 13px; font-weight: 700; cursor: pointer; transition: opacity .15s, transform .1s; }
+  .btn:active { transform: scale(0.97); opacity: 0.88; }
+  .btn-green { background: var(--green-light); color: #fff; }
+  .btn-blue { background: var(--blue-light); color: #fff; }
+  .btn-out { background: var(--white); color: var(--gray); border: 1px solid var(--gray-border); }
+  .btn-red { background: var(--red-bg); color: var(--red); border: 1px solid var(--red-border); }
+  .btn-full { width: 100%; }
+  .input { display: block; width: 100%; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--gray-border); font-size: 14px; background: #fff; outline: none; font-family: var(--font); transition: border-color .15s; }
+  .input:focus { border-color: var(--green-light); box-shadow: 0 0 0 3px rgba(29,158,117,0.12); }
+  .label { display: block; font-size: 11px; font-weight: 700; color: var(--text3); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+  .chip { display: inline-flex; align-items: center; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 20px; white-space: nowrap; }
+  .chip-green { background: var(--green-bg); color: var(--green); }
+  .chip-blue { background: var(--blue-bg); color: var(--blue); }
+  .chip-amber { background: var(--amber-bg); color: var(--amber); }
+  .chip-red { background: var(--red-bg); color: var(--red); }
+  .chip-gray { background: var(--gray-bg); color: var(--gray); }
+  .row { display: flex; align-items: center; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .section-title { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 14px; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 12px 0; }
+  .err-text { font-size: 11px; color: var(--red); margin-top: 3px; }
+
+  /* Top nav */
+  .top-nav { height: var(--nav-h); background: var(--card); border-bottom: 1px solid var(--border); display: flex; align-items: center; padding: 0 14px; gap: 8px; position: sticky; top: 0; z-index: 50; flex-shrink: 0; box-shadow: 0 1px 6px rgba(0,0,0,0.06); padding-top: env(safe-area-inset-top, 0); }
+
+  /* Bottom nav */
+  .bottom-nav { height: calc(var(--bottom-h) + var(--safe-bottom)); background: var(--card); border-top: 1px solid var(--border); display: flex; align-items: flex-start; padding-top: 6px; flex-shrink: 0; box-shadow: 0 -2px 12px rgba(0,0,0,0.06); z-index: 50; }
+  .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border: none; background: none; cursor: pointer; transition: color .15s; position: relative; }
+  .nav-icon { font-size: 20px; line-height: 1; }
+  .nav-label { font-size: 9px; font-weight: 700; letter-spacing: .02em; }
+  .nav-item.active { color: var(--green-light); }
+  .nav-item:not(.active) { color: var(--text3); }
+  .nav-badge { position: absolute; top: 0; right: calc(50% - 16px); background: #E24B4A; color: #fff; font-size: 9px; font-weight: 800; border-radius: 10px; padding: 1px 5px; min-width: 14px; text-align: center; line-height: 1.4; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: flex; align-items: flex-end; padding: 0; }
+  .modal-sheet { background: var(--card); border-radius: 20px 20px 0 0; width: 100%; max-height: 92vh; overflow-y: auto; padding: 0 16px 20px; padding-bottom: calc(20px + var(--safe-bottom)); animation: slideUp .22s cubic-bezier(0.32,0.72,0,1); }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-handle { width: 36px; height: 4px; background: var(--gray-border); border-radius: 2px; margin: 12px auto 16px; }
+  .modal-title { font-size: 16px; font-weight: 800; margin-bottom: 14px; }
+
+  /* Toast */
+  .toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); z-index: 999; padding: 10px 20px; border-radius: 24px; font-size: 13px; font-weight: 700; box-shadow: 0 6px 24px rgba(0,0,0,0.2); white-space: nowrap; display: flex; align-items: center; gap: 8px; animation: fadeIn .2s; }
+  @keyframes fadeIn { from { opacity:0; transform:translateX(-50%) translateY(-8px); } to { opacity:1; transform:translateX(-50%) translateY(0); } }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(6px)} }
+  .shake { animation: shake 0.4s ease-in-out; }
+
+  /* Product card */
+  .prod-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 12px; padding: 10px; cursor: pointer; transition: all .15s; text-align: left; width: 100%; }
+  .prod-card:active { transform: scale(0.97); }
+  .prod-card.weight { border-color: #C5D8F5; background: #FAFCFF; }
+  .prod-card.low { border-color: var(--amber-border); }
+  .prod-card.out { border-color: var(--red-border); opacity: 0.55; }
+
+  /* Cart item */
+  .cart-item { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+
+  /* Form field */
+  .form-field { margin-bottom: 12px; }
+  .toggle-btn { flex: 1; padding: 9px; border: 2px solid var(--gray-border); border-radius: 10px; background: #fff; font-size: 12px; font-weight: 700; color: var(--gray); transition: all .15s; }
+  .toggle-btn.active { border-color: var(--green-light); background: var(--green-light); color: #fff; }
+
+  /* Qty stepper */
+  .qty-btn { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--gray-border); background: var(--gray-bg); font-size: 16px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+
+  /* KPI card */
+  .kpi { border-radius: 12px; padding: 12px; }
+
+  /* Stock bar */
+  .stock-bar { flex: 1; height: 6px; background: #eee; border-radius: 3px; overflow: hidden; }
+  .stock-fill { height: 100%; border-radius: 3px; transition: width .3s; }
+
+  /* Tab bar */
+  .tab-bar { display: flex; gap: 0; background: var(--gray-bg); border-radius: 10px; padding: 3px; margin-bottom: 14px; }
+  .tab-btn { flex: 1; padding: 7px 4px; border: none; background: transparent; border-radius: 8px; font-size: 11px; font-weight: 700; color: var(--text3); transition: all .15s; cursor: pointer; }
+  .tab-btn.active { background: var(--card); color: var(--green); box-shadow: 0 1px 4px rgba(0,0,0,0.1); }
+
+  /* Numpad */
+  .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .numpad-key { padding: 14px; border: 1px solid var(--gray-border); border-radius: 10px; font-size: 18px; background: var(--card); font-family: var(--font); font-weight: 600; text-align: center; cursor: pointer; transition: all .1s; }
+  .numpad-key:active { background: var(--gray-bg); transform: scale(0.95); }
+  .numpad-key.enter { background: var(--green-light); color: #fff; border-color: var(--green-light); font-size: 16px; }
+  .numpad-key.del { background: #FFF5F5; color: var(--red); border-color: #FDDCDC; }
+
+  /* Low stock alert */
+  .alert-banner { background: var(--amber-bg); border: 1px solid var(--amber-border); border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; }
+
+  /* Save indicator */
+  .save-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green-light); display: inline-block; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+  /* Excel export button */
+  .excel-btn { background: #1D6F42; color: #fff; border: none; border-radius: 10px; padding: 8px 14px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+
+  /* Print */
+  @media print { .top-nav, .bottom-nav, .no-print { display: none !important; } .page { padding-bottom: 0 !important; overflow: visible !important; } }
+
+  @media (min-width: 480px) {
+    html, body { background: #c8d8c8; }
+  }
+</style>
+</head>
+<body>
+<div id="auth-root"></div>
+<div id="app-root" style="display:none"></div>
+
+<script type="text/babel">
+const { useState, useRef, useCallback, useEffect, useMemo } = React;
+const { BarChart, Bar, AreaChart, Area, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } = Recharts;
+
+// ─── CONSTANTS ────────────────────────────────────────────────────────────────
+const WEIGHT_UNITS = ["kg","g","lb","oz","L","mL","pcs","dozen","pack","bundle"];
+const GST_RATES    = [0,5,12,18,28];
+const CATS = ["Grains","Pulses","Oils","Dairy","Snacks","Beverages","Personal Care","Household","Fruits & Veg","Frozen","Bakery","Meat & Fish","Other"];
+const COLORS = ["#1D9E75","#3266AD","#D85A30","#9747FF","#E4A100","#D4537E","#2196F3","#FF7043","#00BCD4","#8BC34A"];
+const ICONS  = ["📦","🌾","🫘","🫙","🧈","🍪","🥛","🍵","🧺","🥔","🍜","🥤","🧴","🫐","🥩","🍎","🧀","🥚","🌽","🍞","🐟","🧊","🧂","🍋"];
+
+// ─── STORAGE KEYS ─────────────────────────────────────────────────────────────
+const KEYS = { products:"fm_products", bills:"fm_bills", history:"fm_history", auth:"fm_auth" };
+
+// ─── SEED DATA ────────────────────────────────────────────────────────────────
+const SEED_PRODUCTS = [
+  { id:"P001", name:"Basmati Rice",       category:"Grains",       cost:220, price:280, pricePerUnit:56,    weightValue:5,   weightUnit:"kg",   stock:42,  gst:5,  image:"🌾", pricingType:"weight", minStock:10 },
+  { id:"P002", name:"Toor Dal",           category:"Pulses",       cost:95,  price:130, pricePerUnit:130,   weightValue:1,   weightUnit:"kg",   stock:8.5, gst:5,  image:"🫘", pricingType:"weight", minStock:3  },
+  { id:"P003", name:"Sunflower Oil",      category:"Oils",         cost:110, price:145, pricePerUnit:145,   weightValue:1,   weightUnit:"L",    stock:25,  gst:5,  image:"🫙", pricingType:"weight", minStock:5  },
+  { id:"P004", name:"Amul Butter",        category:"Dairy",        cost:220, price:265, pricePerUnit:0.53,  weightValue:500, weightUnit:"g",    stock:3,   gst:12, image:"🧈", pricingType:"weight", minStock:5  },
+  { id:"P006", name:"Aashirvaad Atta",    category:"Grains",       cost:180, price:230, pricePerUnit:46,    weightValue:5,   weightUnit:"kg",   stock:30,  gst:5,  image:"🌾", pricingType:"weight", minStock:5  },
+  { id:"P009", name:"Lipton Tea",         category:"Beverages",    cost:85,  price:120, pricePerUnit:0.48,  weightValue:250, weightUnit:"g",    stock:4,   gst:5,  image:"🍵", pricingType:"weight", minStock:5  },
+  { id:"P010", name:"Surf Excel",         category:"Household",    cost:140, price:185, pricePerUnit:185,   weightValue:1,   weightUnit:"kg",   stock:35,  gst:18, image:"🧺", pricingType:"weight", minStock:5  },
+  { id:"P012", name:"Amul Milk",          category:"Dairy",        cost:55,  price:68,  pricePerUnit:68,    weightValue:1,   weightUnit:"L",    stock:15,  gst:5,  image:"🥛", pricingType:"weight", minStock:5  },
+  { id:"P013", name:"Fresh Tomatoes",     category:"Fruits & Veg", cost:20,  price:35,  pricePerUnit:35,    weightValue:1,   weightUnit:"kg",   stock:50,  gst:0,  image:"🍎", pricingType:"weight", minStock:5  },
+  { id:"P016", name:"Chicken Breast",     category:"Meat & Fish",  cost:180, price:260, pricePerUnit:260,   weightValue:1,   weightUnit:"kg",   stock:12,  gst:5,  image:"🥩", pricingType:"weight", minStock:2  },
+  { id:"P017", name:"Cooking Salt",       category:"Grains",       cost:8,   price:18,  pricePerUnit:0.018, weightValue:1,   weightUnit:"kg",   stock:80,  gst:5,  image:"🧂", pricingType:"weight", minStock:10 },
+  { id:"P005", name:"Parle-G Biscuits",   category:"Snacks",       cost:5,   price:10,  pricePerUnit:10,    weightValue:1,   weightUnit:"pcs",  stock:120, gst:18, image:"🍪", pricingType:"fixed",  minStock:20 },
+  { id:"P007", name:"Colgate Toothpaste", category:"Personal Care",cost:55,  price:80,  pricePerUnit:80,    weightValue:1,   weightUnit:"pcs",  stock:50,  gst:18, image:"🪥", pricingType:"fixed",  minStock:10 },
+  { id:"P008", name:"Maggi Noodles",      category:"Snacks",       cost:12,  price:18,  pricePerUnit:18,    weightValue:1,   weightUnit:"pack", stock:200, gst:18, image:"🍜", pricingType:"fixed",  minStock:30 },
+  { id:"P011", name:"Lays Chips",         category:"Snacks",       cost:18,  price:30,  pricePerUnit:30,    weightValue:1,   weightUnit:"pack", stock:80,  gst:18, image:"🥔", pricingType:"fixed",  minStock:15 },
+  { id:"P014", name:"Whole Wheat Bread",  category:"Bakery",       cost:28,  price:45,  pricePerUnit:45,    weightValue:1,   weightUnit:"pcs",  stock:20,  gst:5,  image:"🍞", pricingType:"fixed",  minStock:5  },
+  { id:"P015", name:"Eggs (12 pack)",     category:"Dairy",        cost:65,  price:90,  pricePerUnit:90,    weightValue:1,   weightUnit:"dozen",stock:30,  gst:0,  image:"🥚", pricingType:"fixed",  minStock:5  },
+];
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+const hashPin  = (p) => { let h=5381; for(let i=0;i<p.length;i++) h=((h<<5)+h)+p.charCodeAt(i); return (h>>>0).toString(36); };
+const ADMIN    = { email:"admin@freshmart.in", passHash:hashPin("Admin@123"), pinHash:hashPin("4521") };
+const fmt      = (n) => `₹${Number(n).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+const fmtS     = (n) => `₹${Number(n).toLocaleString("en-IN",{maximumFractionDigits:0})}`;
+const stockLbl = (p)  => `${p.stock}${p.pricingType==="weight" ? p.weightUnit : " pcs"}`;
+
+// ─── LOCALSTORAGE HELPERS ─────────────────────────────────────────────────────
+const lsGet = (key, fallback) => {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+  catch { return fallback; }
+};
+const lsSet = (key, val) => {
+  try { localStorage.setItem(key, JSON.stringify(val)); return true; }
+  catch(e) { console.warn('Storage full or unavailable:', e); return false; }
+};
+
+const generateBills = (prods) => {
+  const bills=[]; const now=new Date(); let id=1000;
+  for(let d=89;d>=0;d--){
+    const date=new Date(now); date.setDate(date.getDate()-d);
+    const txCount=Math.floor(Math.random()*4)+2;
+    for(let t=0;t<txCount;t++){
+      const items=[];
+      const picked=[...prods].sort(()=>Math.random()-0.5).slice(0,Math.floor(Math.random()*4)+1);
+      picked.forEach(p=>{
+        if(p.pricingType==="weight"){
+          const wt=+(Math.random()*2+0.1).toFixed(2);
+          const costU=p.cost/p.weightValue;
+          items.push({...p,qty:1,weightInput:wt,total:+(p.pricePerUnit*wt).toFixed(2),costTotal:+(costU*wt).toFixed(2),displayQty:`${wt}${p.weightUnit}`});
+        } else {
+          const qty=Math.floor(Math.random()*3)+1;
+          items.push({...p,qty,weightInput:null,total:+(p.price*qty).toFixed(2),costTotal:+(p.cost*qty).toFixed(2),displayQty:`${qty}×`});
+        }
+      });
+      const sub=+items.reduce((s,i)=>s+i.total,0).toFixed(2);
+      const gst=+items.reduce((s,i)=>s+(i.total*i.gst/100),0).toFixed(2);
+      bills.push({ id:`BILL${id++}`, date:new Date(date.setHours(8+Math.floor(Math.random()*12),Math.floor(Math.random()*60))).toISOString(), items, subtotal:sub, gstAmt:gst, grand:+(sub+gst).toFixed(2), cost:+items.reduce((s,i)=>s+i.costTotal,0).toFixed(2) });
+    }
+  }
+  return bills;
+};
+
+// ─── EXCEL EXPORT ─────────────────────────────────────────────────────────────
+const exportToExcel = (products, bills, stockHistory) => {
+  if(typeof XLSX === "undefined") { alert("Excel library not loaded. Check internet connection."); return; }
+  const wb = XLSX.utils.book_new();
+
+  // ── Sheet 1: Products ──────────────────────────────────────────────────────
+  const prodData = [
+    ["FreshMart POS — Products Export", "", "", "", "", "", "", "", "", "", ""],
+    [`Exported: ${new Date().toLocaleString("en-IN")}`, "", "", "", "", "", "", "", "", "", ""],
+    [],
+    ["Product ID", "Name", "Category", "Pricing Type", "Unit", "Package Size", "Package Price (₹)", "Price Per Unit (₹)", "Cost Price (₹)", "Cost Per Unit (₹)", "Stock", "GST %", "Min Stock", "Margin %", "Stock Value (₹)", "Sell Value (₹)"],
+    ...products.map(p => {
+      const costPerUnit = p.pricingType==="weight" ? p.cost/p.weightValue : p.cost;
+      const stockCostVal = p.pricingType==="weight" ? costPerUnit*p.stock : p.cost*p.stock;
+      const stockSellVal = p.pricingType==="weight" ? p.pricePerUnit*p.stock : p.price*p.stock;
+      const margin = p.cost>0 ? ((p.price-p.cost)/p.cost*100).toFixed(1) : "";
+      return [p.id, p.name, p.category, p.pricingType==="weight"?"Weight-Based":"Fixed-Price", p.weightUnit, p.weightValue, p.price, p.pricingType==="weight"?p.pricePerUnit:"", p.cost, p.pricingType==="weight"?+costPerUnit.toFixed(4):"", p.stock, p.gst, p.minStock||0, margin?+margin:"", +stockCostVal.toFixed(2), +stockSellVal.toFixed(2)];
+    })
+  ];
+  const ws1 = XLSX.utils.aoa_to_sheet(prodData);
+  // Widths
+  ws1['!cols'] = [8,22,14,14,8,12,16,16,14,14,8,6,10,10,14,14].map(w=>({wch:w}));
+  // Title merge
+  ws1['!merges'] = [{s:{r:0,c:0},e:{r:0,c:10}}];
+  XLSX.utils.book_append_sheet(wb, ws1, "Products");
+
+  // ── Sheet 2: Sales (Bills) ─────────────────────────────────────────────────
+  const billRows = [];
+  bills.forEach(b => {
+    b.items.forEach(item => {
+      billRows.push([
+        b.id, new Date(b.date).toLocaleDateString("en-IN"), new Date(b.date).toLocaleTimeString("en-IN"),
+        item.id, item.name, item.category,
+        item.pricingType==="weight"?"Weight-Based":"Fixed-Price",
+        item.pricingType==="weight"?item.weightInput:item.qty,
+        item.pricingType==="weight"?item.weightUnit:"pcs",
+        item.pricingType==="weight"?item.pricePerUnit:item.price,
+        +item.total.toFixed(2), item.gst, +(item.total*item.gst/100).toFixed(2),
+        +item.costTotal.toFixed(2), +(item.total-item.costTotal).toFixed(2)
+      ]);
+    });
+  });
+  const salesData = [
+    ["FreshMart POS — Sales Export", "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+    [`Exported: ${new Date().toLocaleString("en-IN")} | Total Bills: ${bills.length}`, "", "", "", "", "", "", "", "", "", "", "", "", "", ""],
+    [],
+    ["Bill ID","Date","Time","Product ID","Product Name","Category","Pricing Type","Qty/Weight","Unit","Rate (₹)","Item Total (₹)","GST %","GST Amt (₹)","Cost (₹)","Profit (₹)"],
+    ...billRows
+  ];
+  const ws2 = XLSX.utils.aoa_to_sheet(salesData);
+  ws2['!cols'] = [10,10,8,10,22,14,14,10,6,10,12,6,10,10,10].map(w=>({wch:w}));
+  ws2['!merges'] = [{s:{r:0,c:0},e:{r:0,c:14}}];
+  XLSX.utils.book_append_sheet(wb, ws2, "Sales");
+
+  // ── Sheet 3: Bill Summary ──────────────────────────────────────────────────
+  const summaryData = [
+    ["FreshMart POS — Bill Summary", "", "", "", "", ""],
+    [`Exported: ${new Date().toLocaleString("en-IN")}`, "", "", "", "", ""],
+    [],
+    ["Bill ID","Date","Time","Subtotal (₹)","GST (₹)","Grand Total (₹)","Cost (₹)","Profit (₹)","Profit %","Items"],
+    ...bills.map(b => [
+      b.id, new Date(b.date).toLocaleDateString("en-IN"), new Date(b.date).toLocaleTimeString("en-IN"),
+      b.subtotal, b.gstAmt, b.grand, b.cost,
+      +(b.grand-b.cost).toFixed(2),
+      b.grand>0?+((b.grand-b.cost)/b.grand*100).toFixed(1):"",
+      b.items.length
+    ])
+  ];
+  const ws3 = XLSX.utils.aoa_to_sheet(summaryData);
+  ws3['!cols'] = [10,10,8,12,10,14,12,12,10,6].map(w=>({wch:w}));
+  ws3['!merges'] = [{s:{r:0,c:0},e:{r:0,c:9}}];
+  XLSX.utils.book_append_sheet(wb, ws3, "Bill Summary");
+
+  // ── Sheet 4: Stock History ─────────────────────────────────────────────────
+  const histData = [
+    ["FreshMart POS — Stock History", "", "", "", "", ""],
+    [`Exported: ${new Date().toLocaleString("en-IN")} | Total Entries: ${stockHistory.length}`, "", "", "", "", ""],
+    [],
+    ["Product ID","Product Name","Change","Unit","Type","Reason","Supplier","Notes","Date","Time"],
+    ...stockHistory.map(h => {
+      const prod = products.find(p=>p.id===h.productId);
+      return [
+        h.productId, h.productName, h.numericChange||"", prod?prod.weightUnit:"",
+        h.type==="in"?"Stock In":"Stock Out", h.reason||"", h.supplier||"", h.notes||"",
+        new Date(h.date).toLocaleDateString("en-IN"), new Date(h.date).toLocaleTimeString("en-IN")
+      ];
+    })
+  ];
+  const ws4 = XLSX.utils.aoa_to_sheet(histData);
+  ws4['!cols'] = [10,22,8,6,10,14,16,20,10,8].map(w=>({wch:w}));
+  ws4['!merges'] = [{s:{r:0,c:0},e:{r:0,c:9}}];
+  XLSX.utils.book_append_sheet(wb, ws4, "Stock History");
+
+  // ── Sheet 5: Dashboard Summary ────────────────────────────────────────────
+  const now = new Date(); const d90 = new Date(now); d90.setDate(d90.getDate()-90);
+  const recent = bills.filter(b=>new Date(b.date)>=d90);
+  const totalRev = recent.reduce((s,b)=>s+b.grand,0);
+  const totalProfit = recent.reduce((s,b)=>s+(b.grand-b.cost),0);
+  const totalGst = recent.reduce((s,b)=>s+b.gstAmt,0);
+  const invValue = products.reduce((s,p)=>s+(p.pricingType==="weight"?(p.cost/p.weightValue)*p.stock:p.cost*p.stock),0);
+  const sellValue = products.reduce((s,p)=>s+(p.pricingType==="weight"?p.pricePerUnit*p.stock:p.price*p.stock),0);
+  const dashData = [
+    ["FreshMart POS — Dashboard Summary", ""],
+    [`Generated: ${new Date().toLocaleString("en-IN")}`, ""],
+    [],
+    ["Metric", "Value"],
+    ["Total Revenue (90 days)", +totalRev.toFixed(2)],
+    ["Net Profit (90 days)", +totalProfit.toFixed(2)],
+    ["Total GST Collected (90 days)", +totalGst.toFixed(2)],
+    ["Total Orders (90 days)", recent.length],
+    ["Avg Order Value", recent.length?+(totalRev/recent.length).toFixed(2):0],
+    ["Profit Margin %", totalRev>0?+(totalProfit/totalRev*100).toFixed(1):0],
+    [],
+    ["Inventory", "Value"],
+    ["Total SKUs", products.length],
+    ["Weight-Based Products", products.filter(p=>p.pricingType==="weight").length],
+    ["Fixed-Price Products", products.filter(p=>p.pricingType==="fixed").length],
+    ["Out of Stock Items", products.filter(p=>p.stock===0).length],
+    ["Low Stock Items", products.filter(p=>p.stock>0&&p.stock<=(p.minStock||(p.pricingType==="fixed"?5:2))).length],
+    ["Inventory Cost Value", +invValue.toFixed(2)],
+    ["Inventory Sell Value", +sellValue.toFixed(2)],
+    ["Potential Profit from Inventory", +(sellValue-invValue).toFixed(2)],
+  ];
+  const ws5 = XLSX.utils.aoa_to_sheet(dashData);
+  ws5['!cols'] = [{wch:32},{wch:18}];
+  ws5['!merges'] = [{s:{r:0,c:0},e:{r:0,c:1}}];
+  XLSX.utils.book_append_sheet(wb, ws5, "Dashboard");
+
+  // Download
+  const fname = `FreshMart_${new Date().toISOString().split("T")[0]}.xlsx`;
+  XLSX.writeFile(wb, fname);
+};
+
+// ─── SHARED UI COMPONENTS ──────────────────────────────────────────────────────
+const Chip = ({children, color="green"}) => (
+  <span className={`chip chip-${color}`}>{children}</span>
+);
+
+const Field = ({label, error, children}) => (
+  <div className="form-field">
+    {label && <label className="label">{label}</label>}
+    {children}
+    {error && <div className="err-text">{error}</div>}
+  </div>
+);
+
+const Inp = ({label, error, ...p}) => (
+  <Field label={label} error={error}>
+    <input className={`input${error?" input-err":""}`} style={error?{borderColor:"var(--red)"}:{}} {...p}/>
+  </Field>
+);
+
+const SelField = ({label, children, ...p}) => (
+  <Field label={label}>
+    <select className="input" {...p}>{children}</select>
+  </Field>
+);
+
+const Modal = ({title, onClose, children}) => (
+  <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
+    <div className="modal-sheet">
+      <div className="modal-handle"/>
+      {title && <div className="modal-title">{title}</div>}
+      {children}
+    </div>
+  </div>
+);
+
+// ─── MAIN APP SHELL (rendered after login) ───────────────────────────────────
+function AppShell({onLogout}) {
+  const [pinVerified, setPinVerified] = useState(false);
+  const [page, setPage] = useState("pos");
+
+  // Data state — loaded from localStorage or seeds
+  const [products, setProducts] = useState(() => {
+    const saved = lsGet(KEYS.products, null);
+    return saved && saved.length > 0 ? saved : SEED_PRODUCTS;
+  });
+  const [bills, setBills] = useState(() => {
+    const saved = lsGet(KEYS.bills, null);
+    if(saved && saved.length > 0) return saved;
+    const generated = generateBills(SEED_PRODUCTS);
+    lsSet(KEYS.bills, generated);
+    return generated;
+  });
+  const [stockHistory, setStockHistory] = useState(() => lsGet(KEYS.history, []));
+  const [cart, setCart] = useState([]);
+  const [toast, setToast] = useState(null);
+  const [saveIndicator, setSaveIndicator] = useState(false);
+  const toastT = useRef(null);
+
+  // Persist products
+  useEffect(() => {
+    lsSet(KEYS.products, products);
+    setSaveIndicator(true);
+    const t = setTimeout(() => setSaveIndicator(false), 1500);
+    return () => clearTimeout(t);
+  }, [products]);
+
+  // Persist bills (debounced — bills can be large)
+  const billsRef = useRef(bills);
+  billsRef.current = bills;
+  useEffect(() => {
+    const t = setTimeout(() => lsSet(KEYS.bills, bills), 800);
+    return () => clearTimeout(t);
+  }, [bills]);
+
+  // Persist stock history
+  useEffect(() => { lsSet(KEYS.history, stockHistory.slice(0,500)); }, [stockHistory]);
+
+  // Note: login state is NOT persisted — each session requires sign-in (POS security)
+
+  const showToast = useCallback((msg, type="success") => {
+    if(toastT.current) clearTimeout(toastT.current);
+    setToast({msg,type});
+    toastT.current = setTimeout(() => setToast(null), 3000);
+  }, []);
+
+  const completeSale = useCallback((bill) => {
+    setBills(prev => [bill, ...prev]);
+    setProducts(prev => prev.map(p => {
+      const item = bill.items.find(i => i.id === p.id);
+      if(!item) return p;
+      const deduct = p.pricingType==="weight" ? item.weightInput : item.qty;
+      return {...p, stock: +(Math.max(0, p.stock - deduct)).toFixed(3)};
+    }));
+    setStockHistory(prev => [
+      ...bill.items.map(i => ({
+        productId:i.id, productName:i.name,
+        change: i.pricingType==="weight" ? `-${i.weightInput}${i.weightUnit}` : `-${i.qty}`,
+        numericChange: -(i.pricingType==="weight" ? i.weightInput : i.qty),
+        reason:"Sale", date: bill.date, type:"out", billId:bill.id,
+      })),
+      ...prev
+    ].slice(0, 500));
+  }, []);
+
+  const needsPin = ["dashboard","products","inventory","settings"].includes(page);
+
+  const lowCount = products.filter(p => p.stock <= (p.minStock||(p.pricingType==="fixed"?5:2)) && p.stock > 0).length;
+
+  const handlePageChange = (p) => {
+    if(["dashboard","products","inventory","settings"].includes(p) && !pinVerified) {
+      setPage(p); // will trigger pin page
+    } else {
+      setPage(p);
+    }
+  };
+
+  const logout = () => { setPinVerified(false); setPage("pos"); setCart([]); if(onLogout) onLogout(); };
+
+  const navItems = [
+    {k:"pos",    l:"Billing", i:"🧾", badge: cart.length || null},
+    {k:"products", l:"Items",  i:"📦"},
+    {k:"inventory",l:"Stock",  i:"📊", badge: lowCount || null},
+    {k:"dashboard",l:"Reports",i:"📈"},
+    {k:"settings", l:"More",   i:"⚙️"},
+  ];
+
+  return (
+    <>
+    {needsPin && !pinVerified && (
+      <div style={{position:"fixed",inset:0,zIndex:8888,background:"var(--bg)",overflowY:"auto"}}>
+        <PinPage onVerify={() => setPinVerified(true)} onBack={() => setPage("pos")}/>
+      </div>
+    )}
+    <div style={{display:"flex",flexDirection:"column",height:"100dvh",background:"var(--bg)",visibility:needsPin&&!pinVerified?"hidden":"visible"}}>
+      {/* Top bar */}
+      <div className="top-nav">
+        <span style={{fontSize:22}}>🛒</span>
+        <span style={{fontFamily:"'Nunito',sans-serif",fontWeight:900,fontSize:17,color:"var(--green)"}}>FreshMart</span>
+        <span style={{fontSize:10,background:"var(--green-light)",color:"#fff",padding:"2px 8px",borderRadius:20,fontWeight:800}}>POS</span>
+        <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:8}}>
+          {saveIndicator && <span title="Saved to local storage" style={{display:"flex",alignItems:"center",gap:4,fontSize:10,color:"var(--green)"}}>
+            <span className="save-dot"/>Saved
+          </span>}
+          <button className="excel-btn" onClick={() => exportToExcel(products, bills, stockHistory)}>
+            📊 Export
+          </button>
+        </div>
+      </div>
+
+      {/* Page content */}
+      <div className="page" style={{flex:1,overflowY:"auto"}}>
+        {page==="pos"       && <POSPage       products={products} onSale={completeSale} showToast={showToast} cart={cart} setCart={setCart}/>}
+        {page==="products"  && <ProductsPage  products={products} setProducts={setProducts} showToast={showToast}/>}
+        {page==="inventory" && <InventoryPage products={products} setProducts={setProducts} stockHistory={stockHistory} setStockHistory={setStockHistory} showToast={showToast}/>}
+        {page==="dashboard" && <DashboardPage bills={bills} products={products} onExport={() => exportToExcel(products, bills, stockHistory)}/>}
+        {page==="settings"  && <SettingsPage  showToast={showToast} onLogout={logout} products={products} bills={bills} stockHistory={stockHistory}/>}
+      </div>
+
+      {/* Bottom nav */}
+      <div className="bottom-nav">
+        {navItems.map(n => (
+          <button key={n.k} className={`nav-item${page===n.k?" active":""}`} onClick={() => handlePageChange(n.k)}>
+            {n.badge ? <span className="nav-badge">{n.badge}</span> : null}
+            <span className="nav-icon">{n.i}</span>
+            <span className="nav-label">{n.l}</span>
+          </button>
+        ))}
+      </div>
+
+      {/* Toast */}
+      {toast && (
+        <div className="toast" style={{background:toast.type==="error"?"#E24B4A":toast.type==="warn"?"#BA7517":"var(--green-light)",color:"#fff"}}>
+          <span>{toast.type==="error"?"❌":toast.type==="warn"?"⚠️":"✅"}</span>
+          {toast.msg}
+        </div>
+      )}
+    </div>
+    </>
+  );
+}
+
+// ─── LOGIN ────────────────────────────────────────────────────────────────────
+function LoginPage({onLogin}) {
+  const [email,setEmail] = useState("admin@freshmart.in");
+  const [pass,setPass]   = useState("Admin@123");
+  const [showPass,setShowPass] = useState(false);
+  const [err,setErr]     = useState("");
+  const [loading,setLoading] = useState(false);
+  const submit = () => {
+    if(!email.trim()||!pass.trim()){setErr("Please fill all fields.");return;}
+    setLoading(true);
+    setTimeout(()=>{
+      setLoading(false);
+      if(email.trim()===ADMIN.email && hashPin(pass)===ADMIN.passHash) onLogin();
+      else setErr("Wrong credentials. Check email / password.");
+    }, 400);
+  };
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",background:"linear-gradient(160deg,#063a2c 0%,#1D9E75 55%,#5DCAA5 100%)",padding:"24px 20px",minHeight:"100dvh",boxSizing:"border-box"}}>
+      {/* App logo card */}
+      <div style={{marginBottom:24,textAlign:"center"}}>
+        <div style={{width:80,height:80,background:"rgba(255,255,255,0.18)",borderRadius:24,display:"flex",alignItems:"center",justifyContent:"center",fontSize:44,margin:"0 auto 12px",backdropFilter:"blur(8px)",border:"1.5px solid rgba(255,255,255,0.3)"}}>🛒</div>
+        <h1 style={{fontFamily:"Nunito",fontWeight:900,fontSize:26,color:"#fff",margin:"0 0 4px",letterSpacing:"-0.5px"}}>FreshMart POS</h1>
+        <p style={{fontSize:13,color:"rgba(255,255,255,0.75)"}}>Supermarket Management System</p>
+      </div>
+
+      {/* Login card */}
+      <div style={{background:"#fff",borderRadius:24,padding:"1.75rem 1.5rem",width:"100%",maxWidth:380,boxShadow:"0 28px 72px rgba(0,0,0,0.28)"}}>
+        <h2 style={{fontFamily:"Nunito",fontWeight:800,fontSize:18,color:"var(--text)",marginBottom:18,textAlign:"center"}}>Sign in to your account</h2>
+
+        <Field label="Email Address">
+          <input type="email" value={email} onChange={e=>{setEmail(e.target.value);setErr("");}}
+            onKeyDown={e=>e.key==="Enter"&&submit()} placeholder="admin@freshmart.in"
+            className="input" autoComplete="email" inputMode="email" style={{fontSize:15}}/>
+        </Field>
+
+        <Field label="Password" error={err}>
+          <div style={{position:"relative"}}>
+            <input type={showPass?"text":"password"} value={pass}
+              onChange={e=>{setPass(e.target.value);setErr("");}}
+              onKeyDown={e=>e.key==="Enter"&&submit()} placeholder="Enter password"
+              className="input" autoComplete="current-password" style={{fontSize:15,paddingRight:44}}/>
+            <button type="button" onClick={()=>setShowPass(s=>!s)}
+              style={{position:"absolute",right:12,top:"50%",transform:"translateY(-50%)",background:"none",border:"none",cursor:"pointer",fontSize:18,color:"var(--text3)",padding:0,lineHeight:1}}>
+              {showPass?"🙈":"👁️"}
+            </button>
+          </div>
+        </Field>
+
+        {err && (
+          <div style={{background:"var(--red-bg)",border:"1px solid var(--red-border)",color:"var(--red)",padding:"8px 12px",borderRadius:8,fontSize:12,marginBottom:10,display:"flex",alignItems:"center",gap:6}}>
+            ⚠️ {err}
+          </div>
+        )}
+
+        <button className="btn btn-green btn-full" onClick={submit} disabled={loading}
+          style={{padding:"14px",fontSize:15,borderRadius:12,marginTop:4,opacity:loading?0.7:1}}>
+          {loading ? "Signing in…" : "Sign In →"}
+        </button>
+
+        <button type="button" onClick={()=>{setEmail("admin@freshmart.in");setPass("Admin@123");setErr("");}}
+          style={{width:"100%",marginTop:16,padding:"10px 12px",background:"var(--gray-bg)",borderRadius:10,fontSize:11,color:"var(--text3)",textAlign:"center",border:"1px dashed var(--gray-border)",cursor:"pointer",lineHeight:1.6}}>
+          <span style={{fontWeight:700,color:"var(--text2)"}}>📲 Tap to fill demo credentials</span><br/>
+          📧 admin@freshmart.in &nbsp;·&nbsp; 🔑 Admin@123 &nbsp;·&nbsp; 🔐 PIN: 4521
+        </button>
+      </div>
+
+      <p style={{marginTop:16,fontSize:11,color:"rgba(255,255,255,0.5)",textAlign:"center"}}>
+        All data stored locally on your device
+      </p>
+    </div>
+  );
+}
+
+function PinPage({onVerify, onBack}) {
+  const [pin,setPin] = useState(""); const [err,setErr] = useState(""); const [shake,setShake] = useState(false);
+  const verify = () => {
+    if(hashPin(pin)===ADMIN.pinHash) onVerify();
+    else { setErr("Wrong PIN · Try: 4521"); setPin(""); setShake(true); setTimeout(()=>setShake(false),500); }
+  };
+  // Auto-verify when 4 digits entered - use direct logic to avoid stale closure
+  useEffect(() => {
+    if(pin.length===4) {
+      if(hashPin(pin)===ADMIN.pinHash) onVerify();
+      else { setErr("Wrong PIN · Try: 4521"); setPin(""); setShake(true); setTimeout(()=>setShake(false),500); }
+    }
+  }, [pin]);
+  return (
+    <div style={{display:"flex",flexDirection:"column",background:"var(--bg)",minHeight:"100dvh",boxSizing:"border-box"}}>
+      {/* Back button row */}
+      <div style={{padding:"16px 16px 0",display:"flex",alignItems:"center",gap:8}}>
+        <button onClick={onBack} style={{width:36,height:36,borderRadius:10,border:"1px solid var(--gray-border)",background:"#fff",fontSize:18,display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>←</button>
+        <span style={{fontSize:13,color:"var(--text3)"}}>Back to login</span>
+      </div>
+
+      <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"20px 20px 32px"}}>
+        <div style={{width:72,height:72,background:"var(--green-bg)",borderRadius:"50%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:32,marginBottom:14,boxShadow:"0 4px 16px rgba(29,158,117,0.2)"}}>🔐</div>
+        <h2 style={{fontWeight:900,fontSize:20,color:"var(--text)",marginBottom:4}}>Security PIN</h2>
+        <p style={{fontSize:13,color:"var(--text3)",marginBottom:20}}>Enter your 4-digit PIN to continue</p>
+
+        {/* PIN dots */}
+        <div style={{display:"flex",justifyContent:"center",gap:12,marginBottom:20,transform:shake?"translateX(0)":"none"}}>
+          {[0,1,2,3].map(i => (
+            <div key={i} style={{
+              width:52,height:60,
+              border:`2.5px solid ${pin.length>i?"var(--green-light)":"var(--gray-border)"}`,
+              borderRadius:14,display:"flex",alignItems:"center",justifyContent:"center",
+              fontSize:28,background:pin.length>i?"var(--green-bg)":"#fff",
+              transition:"all .18s",boxShadow:pin.length>i?"0 2px 8px rgba(29,158,117,0.2)":"none"
+            }}>
+              {pin.length>i?"●":""}
+            </div>
+          ))}
+        </div>
+
+        {err && <div style={{color:"var(--red)",fontSize:12,background:"var(--red-bg)",padding:"7px 14px",borderRadius:10,marginBottom:12,border:"1px solid var(--red-border)"}}>{err}</div>}
+
+        {/* Numpad */}
+        <div style={{width:"100%",maxWidth:300}}>
+          <div className="numpad">
+            {[1,2,3,4,5,6,7,8,9,"⌫",0,"↵"].map(k => (
+              <button key={k} className={`numpad-key${k==="↵"?" enter":k==="⌫"?" del":""}`}
+                onClick={() => {
+                  if(k==="⌫") { setPin(p=>p.slice(0,-1)); setErr(""); }
+                  else if(k==="↵") verify();
+                  else if(pin.length<4) setPin(p=>p+k);
+                }}>{k}</button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── WEIGHT MODAL ─────────────────────────────────────────────────────────────
+function WeightModal({product:p, onConfirm, onClose}) {
+  const [wt, setWt] = useState(""); const [err, setErr] = useState("");
+  const inputRef = useRef(null);
+  useEffect(() => { setTimeout(() => inputRef.current?.focus(), 100); }, []);
+  const total = wt && parseFloat(wt)>0 ? +(p.pricePerUnit*parseFloat(wt)).toFixed(2) : 0;
+  const confirm = () => {
+    const w = parseFloat(wt);
+    if(!w||w<=0){setErr("Enter valid quantity");return;}
+    if(w>p.stock){setErr(`Only ${p.stock}${p.weightUnit} available`);return;}
+    onConfirm(w);
+  };
+  const quickVals = p.weightUnit==="kg"?[0.25,0.5,1,1.5,2,5]:p.weightUnit==="g"?[100,250,500,750]:p.weightUnit==="L"?[0.5,1,2,5]:p.weightUnit==="mL"?[100,250,500]:[1,2,3,5];
+  return (
+    <Modal title="" onClose={onClose}>
+      <div style={{background:"linear-gradient(120deg,var(--green-bg),#F0FBF7)",borderRadius:12,padding:"12px 14px",marginBottom:14,display:"flex",gap:12,alignItems:"center"}}>
+        <span style={{fontSize:36}}>{p.image}</span>
+        <div>
+          <div style={{fontWeight:800,fontSize:15}}>{p.name}</div>
+          <div style={{fontSize:12,color:"var(--text2)",marginTop:2}}><Chip color="blue">⚖️ {fmt(p.pricePerUnit)}/{p.weightUnit}</Chip></div>
+          <div style={{fontSize:11,color:"var(--text3)",marginTop:2}}>Stock: {p.stock}{p.weightUnit} · Pkg: {p.weightValue}{p.weightUnit}@{fmt(p.price)}</div>
+        </div>
+      </div>
+
+      <div className="form-field">
+        <label className="label">Qty / Weight ({p.weightUnit})</label>
+        <input ref={inputRef} type="number" min="0.01" step="0.01" value={wt}
+          onChange={e=>{setWt(e.target.value);setErr("");}} onKeyDown={e=>e.key==="Enter"&&confirm()}
+          className="input" placeholder={`e.g. 0.5 or 2`} style={{fontSize:20,fontWeight:700,textAlign:"center"}}/>
+        {err && <div className="err-text">{err}</div>}
+      </div>
+
+      {/* Quick-select */}
+      <div style={{display:"flex",gap:6,flexWrap:"wrap",marginBottom:12}}>
+        {quickVals.map(q => (
+          <button key={q} onClick={() => {setWt(String(q));setErr("");}}
+            style={{padding:"5px 12px",borderRadius:20,border:"1px solid",fontSize:12,cursor:"pointer",fontWeight:700,borderColor:parseFloat(wt)===q?"var(--blue-light)":"var(--gray-border)",background:parseFloat(wt)===q?"var(--blue-bg)":"#fff",color:parseFloat(wt)===q?"var(--blue)":"var(--gray)"}}>
+            {q}{p.weightUnit}
+          </button>
+        ))}
+      </div>
+
+      {total>0 && (
+        <div className="grid3" style={{marginBottom:12}}>
+          {[["Weight",`${parseFloat(wt)||0} ${p.weightUnit}`,"var(--text2)"],["Rate",`${fmt(p.pricePerUnit)}/${p.weightUnit}`,"var(--blue)"],["Total",fmt(total),"var(--green)"]].map(([l,v,c])=>(
+            <div key={l} className="card-sm" style={{textAlign:"center"}}>
+              <div style={{fontSize:10,color:"var(--text3)",marginBottom:2}}>{l}</div>
+              <div style={{fontSize:12,fontWeight:800,color:c}}>{v}</div>
+            </div>
+          ))}
+        </div>
+      )}
+      {p.gst>0&&total>0 && <div style={{fontSize:11,color:"var(--text3)",textAlign:"center",marginBottom:12}}>Incl. GST {p.gst}%: <strong style={{color:"var(--green)"}}>{fmt(+(total*(1+p.gst/100)).toFixed(2))}</strong></div>}
+      <div style={{display:"flex",gap:10}}>
+        <button className="btn btn-out" style={{flex:1}} onClick={onClose}>Cancel</button>
+        <button className="btn btn-green" style={{flex:2}} onClick={confirm}>✅ Add — {total>0?fmt(total):"..."}</button>
+      </div>
+    </Modal>
+  );
+}
+
+// ─── POS PAGE ─────────────────────────────────────────────────────────────────
+function POSPage({products, onSale, showToast, cart, setCart}) {
+  const [search, setSearch]   = useState("");
+  const [catF, setCatF]       = useState("All");
+  const [wModal, setWModal]   = useState(null);
+  const [receipt, setReceipt] = useState(null);
+  const [showCart, setShowCart] = useState(false);
+
+  const cats = ["All", ...new Set(products.map(p=>p.category))];
+  const filtered = products.filter(p => {
+    const q = search.toLowerCase();
+    return(!q||p.name.toLowerCase().includes(q)||p.id.toLowerCase().includes(q))&&(catF==="All"||p.category===catF);
+  });
+
+  const addToCart = (p) => {
+    if(p.stock<=0){showToast(`${p.name} out of stock!`,"error");return;}
+    if(p.pricingType==="weight"){setWModal(p);return;}
+    setCart(prev => {
+      const ex = prev.find(i=>i.id===p.id&&!i.weightInput);
+      if(ex){
+        if(ex.qty>=p.stock){showToast("Stock limit!","warn");return prev;}
+        return prev.map(i=>i===ex?{...i,qty:i.qty+1,total:+(p.price*(i.qty+1)).toFixed(2),costTotal:+(p.cost*(i.qty+1)).toFixed(2),displayQty:`${i.qty+1}×`}:i);
+      }
+      return [...prev,{...p,qty:1,weightInput:null,total:p.price,costTotal:p.cost,displayQty:"1×",cartKey:Date.now()+Math.random()}];
+    });
+    showToast(`${p.name} added`);
+  };
+
+  const confirmWeight = (w) => {
+    const p = wModal;
+    setCart(prev=>[...prev,{...p,qty:1,weightInput:w,total:+(p.pricePerUnit*w).toFixed(2),costTotal:+(p.cost/p.weightValue*w).toFixed(2),displayQty:`${w}${p.weightUnit}`,cartKey:Date.now()+Math.random()}]);
+    showToast(`${w}${p.weightUnit} of ${p.name} added`);
+    setWModal(null);
+  };
+
+  const updQty = (cartKey, delta) => setCart(prev=>prev.map(i=>{
+    if(i.cartKey!==cartKey||i.weightInput!=null) return i;
+    const nq = Math.max(1,i.qty+delta);
+    const prod = products.find(p=>p.id===i.id);
+    if(delta>0&&prod&&nq>prod.stock){showToast("Stock limit!","warn");return i;}
+    return {...i,qty:nq,total:+(i.price*nq).toFixed(2),costTotal:+(i.cost*nq).toFixed(2),displayQty:`${nq}×`};
+  }));
+
+  const removeItem = (cartKey) => setCart(prev=>prev.filter(i=>i.cartKey!==cartKey));
+
+  const sub  = +cart.reduce((s,i)=>s+i.total,0).toFixed(2);
+  const gst  = +cart.reduce((s,i)=>s+(i.total*i.gst/100),0).toFixed(2);
+  const grand = +(sub+gst).toFixed(2);
+
+  const checkout = () => {
+    if(!cart.length){showToast("Cart is empty!","error");return;}
+    const bill = {id:`BILL${Date.now()}`,date:new Date().toISOString(),items:cart,subtotal:sub,gstAmt:gst,grand,cost:+cart.reduce((s,i)=>s+i.costTotal,0).toFixed(2)};
+    onSale(bill); setReceipt(bill); setCart([]); setSearch(""); setShowCart(false);
+  };
+
+  if(receipt) return <BillReceipt bill={receipt} onClose={()=>setReceipt(null)}/>;
+
+  const weightItems = filtered.filter(p=>p.pricingType==="weight");
+  const fixedItems  = filtered.filter(p=>p.pricingType==="fixed");
+
+  return (
+    <>
+      {/* Search bar */}
+      <div style={{position:"relative",marginBottom:10}}>
+        <span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"var(--text4)",fontSize:16,pointerEvents:"none"}}>🔍</span>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products…" className="input" style={{paddingLeft:38}}/>
+      </div>
+
+      {/* Categories */}
+      <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:6,marginBottom:12,scrollbarWidth:"none"}}>
+        {cats.map(c=>(
+          <button key={c} onClick={()=>setCatF(c)} style={{flexShrink:0,padding:"5px 12px",borderRadius:20,border:"1.5px solid",fontSize:11,fontWeight:700,cursor:"pointer",borderColor:catF===c?"var(--green-light)":"var(--gray-border)",background:catF===c?"var(--green-light)":"#fff",color:catF===c?"#fff":"var(--gray)",whiteSpace:"nowrap"}}>
+            {c}
+          </button>
+        ))}
+      </div>
+
+      {/* Weight items */}
+      {weightItems.length>0 && <>
+        <div style={{fontSize:11,fontWeight:800,color:"var(--blue)",marginBottom:8,display:"flex",alignItems:"center",gap:5}}>
+          <span style={{background:"var(--blue-bg)",padding:"2px 8px",borderRadius:20}}>⚖️ Weight-Based</span>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14}}>
+          {weightItems.map(p=>(
+            <button key={p.id} className={`prod-card weight${p.stock===0?" out":p.stock<=2?" low":""}`} onClick={()=>addToCart(p)}>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+                <span style={{fontSize:26}}>{p.image}</span>
+                <Chip color="blue">⚖️</Chip>
+              </div>
+              <div style={{fontSize:11,fontWeight:800,lineHeight:1.3,marginBottom:2}}>{p.name}</div>
+              <div style={{fontSize:13,fontWeight:900,color:"var(--blue)",marginBottom:2}}>{fmt(p.pricePerUnit)}<span style={{fontSize:9,fontWeight:500,color:"var(--text4)"}}>/{p.weightUnit}</span></div>
+              <div style={{fontSize:9,color:"var(--text3)"}}>{fmt(p.price)} / {p.weightValue}{p.weightUnit}</div>
+              <div style={{marginTop:4}}>
+                <Chip color={p.stock===0?"red":p.stock<=2?"amber":"green"}>{stockLbl(p)}</Chip>
+              </div>
+            </button>
+          ))}
+        </div>
+      </>}
+
+      {/* Fixed items */}
+      {fixedItems.length>0 && <>
+        <div style={{fontSize:11,fontWeight:800,color:"var(--gray)",marginBottom:8,display:"flex",alignItems:"center",gap:5}}>
+          <span style={{background:"var(--gray-bg)",padding:"2px 8px",borderRadius:20}}>📦 Fixed Price</span>
+        </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:70}}>
+          {fixedItems.map(p=>(
+            <button key={p.id} className={`prod-card${p.stock===0?" out":p.stock<=5?" low":""}`} onClick={()=>addToCart(p)}>
+              <div style={{fontSize:26,marginBottom:4}}>{p.image}</div>
+              <div style={{fontSize:11,fontWeight:800,lineHeight:1.3,marginBottom:4}}>{p.name}</div>
+              <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+                <span style={{fontSize:13,fontWeight:900,color:"var(--green)"}}>{fmt(p.price)}</span>
+                <Chip color={p.stock===0?"red":p.stock<=5?"amber":"green"}>{stockLbl(p)}</Chip>
+              </div>
+            </button>
+          ))}
+        </div>
+      </>}
+
+      {filtered.length===0 && <div style={{textAlign:"center",padding:"2rem",color:"var(--text4)"}}>
+        <div style={{fontSize:40,marginBottom:8}}>🔍</div>
+        <p>No products found</p>
+      </div>}
+
+      {/* Floating cart button */}
+      {cart.length>0 && (
+        <button onClick={()=>setShowCart(true)} style={{position:"fixed",bottom:"calc(var(--bottom-h) + var(--safe-bottom) + 12px)",left:"50%",transform:"translateX(-50%)",background:"var(--green-light)",color:"#fff",border:"none",borderRadius:32,padding:"13px 28px",fontSize:14,fontWeight:800,boxShadow:"0 8px 28px rgba(29,158,117,0.45)",display:"flex",alignItems:"center",gap:10,zIndex:40,whiteSpace:"nowrap"}}>
+          <span>🛒 {cart.length} items</span>
+          <span style={{background:"rgba(255,255,255,0.25)",borderRadius:20,padding:"2px 10px"}}>{fmt(grand)}</span>
+          <span>→</span>
+        </button>
+      )}
+
+      {/* Cart sheet */}
+      {showCart && (
+        <Modal onClose={()=>setShowCart(false)}>
+          <div className="modal-title" style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+            <span>🧾 Bill ({cart.length})</span>
+            <button onClick={()=>setCart([])} style={{fontSize:12,color:"var(--red)",background:"none",border:"none",cursor:"pointer"}}>Clear all</button>
+          </div>
+          <div style={{maxHeight:"45vh",overflowY:"auto",marginBottom:12}}>
+            {cart.map(item=>(
+              <div key={item.cartKey} className="cart-item">
+                <span style={{fontSize:20}}>{item.image}</span>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:12,fontWeight:700,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{item.name}</div>
+                  <div style={{fontSize:10,color:"var(--text3)"}}>
+                    {item.weightInput!=null?<><Chip color="blue">⚖️</Chip> {item.displayQty} × {fmt(item.pricePerUnit)}/{item.weightUnit}</>:<>{fmt(item.price)} × {item.qty}</>}
+                  </div>
+                </div>
+                {item.weightInput==null?(
+                  <div style={{display:"flex",alignItems:"center",gap:4}}>
+                    <button className="qty-btn" onClick={()=>updQty(item.cartKey,-1)}>−</button>
+                    <span style={{fontSize:13,fontWeight:800,minWidth:18,textAlign:"center"}}>{item.qty}</span>
+                    <button className="qty-btn" onClick={()=>updQty(item.cartKey,+1)}>+</button>
+                  </div>
+                ):(
+                  <Chip color="blue">{item.displayQty}</Chip>
+                )}
+                <span style={{fontSize:12,fontWeight:800,color:"var(--green)",minWidth:52,textAlign:"right"}}>{fmt(item.total)}</span>
+                <button onClick={()=>removeItem(item.cartKey)} style={{background:"none",border:"none",color:"var(--red)",fontSize:18,cursor:"pointer",padding:0,lineHeight:1}}>×</button>
+              </div>
+            ))}
+          </div>
+          <div style={{background:"var(--gray-bg)",borderRadius:10,padding:"10px 12px",marginBottom:12}}>
+            {[["Subtotal",fmt(sub)],["GST (blended)",fmt(gst)]].map(([l,v])=>(
+              <div key={l} style={{display:"flex",justifyContent:"space-between",fontSize:12,color:"var(--text3)",marginBottom:3}}><span>{l}</span><span>{v}</span></div>
+            ))}
+            <div style={{display:"flex",justifyContent:"space-between",fontSize:18,fontWeight:900,marginTop:6,paddingTop:6,borderTop:"1px solid var(--border)"}}>
+              <span>Total</span><span style={{color:"var(--green)"}}>{fmt(grand)}</span>
+            </div>
+          </div>
+          <button className="btn btn-green btn-full" style={{padding:"14px",fontSize:15}} onClick={checkout}>
+            ✅ Complete Sale & Print
+          </button>
+        </Modal>
+      )}
+
+      {wModal && <WeightModal product={wModal} onConfirm={confirmWeight} onClose={()=>setWModal(null)}/>}
+    </>
+  );
+}
+
+// ─── BILL RECEIPT ─────────────────────────────────────────────────────────────
+function BillReceipt({bill, onClose}) {
+  const gstBD = {};
+  bill.items.forEach(i => {
+    if(!gstBD[i.gst]) gstBD[i.gst]={taxable:0,tax:0};
+    gstBD[i.gst].taxable+=i.total; gstBD[i.gst].tax+=i.total*i.gst/100;
+  });
+  return (
+    <>
+      <div id="receipt" style={{background:"#fff",borderRadius:14,border:"1px solid var(--border)",padding:"1.25rem",marginBottom:12}}>
+        <div style={{textAlign:"center",marginBottom:12}}>
+          <div style={{fontSize:32}}>🛒</div>
+          <h2 style={{fontWeight:900,fontSize:18,color:"var(--green)",margin:"4px 0 0"}}>FreshMart</h2>
+          <p style={{fontSize:10,color:"var(--text3)",margin:"2px 0"}}>123 MG Road, Chennai - 600034</p>
+          <p style={{fontSize:10,color:"var(--text3)",margin:"2px 0"}}>GSTIN: 33AAAAA0000A1Z5</p>
+          <div style={{borderTop:"2px dashed var(--gray-border)",margin:"10px 0"}}/>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:10}}>
+            <strong>{bill.id}</strong>
+            <span style={{color:"var(--text3)"}}>{new Date(bill.date).toLocaleString("en-IN",{dateStyle:"short",timeStyle:"short"})}</span>
+          </div>
+        </div>
+        <table style={{width:"100%",borderCollapse:"collapse",fontSize:11}}>
+          <thead><tr style={{background:"#F0F7F4"}}>
+            {["Item","Qty","Rate","Amt"].map(h=><th key={h} style={{padding:"5px 6px",textAlign:h==="Amt"?"right":"left",fontSize:9,color:"var(--green)",fontWeight:800}}>{h}</th>)}
+          </tr></thead>
+          <tbody>
+            {bill.items.map((item,i)=>(
+              <tr key={i} style={{borderBottom:"1px dashed #F0F0F0"}}>
+                <td style={{padding:"5px 6px",fontWeight:600}}>{item.name}</td>
+                <td style={{padding:"5px 6px",color:"var(--text2)",whiteSpace:"nowrap"}}>{item.displayQty}</td>
+                <td style={{padding:"5px 6px",whiteSpace:"nowrap"}}>{item.weightInput!=null?`${fmt(item.pricePerUnit)}/${item.weightUnit}`:fmt(item.price)}</td>
+                <td style={{padding:"5px 6px",fontWeight:700,textAlign:"right"}}>{fmt(item.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{borderTop:"2px dashed var(--gray-border)",marginTop:8,paddingTop:8}}>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"var(--text3)",marginBottom:3}}><span>Subtotal</span><span>{fmt(bill.subtotal)}</span></div>
+          {Object.entries(gstBD).filter(([r])=>+r>0).map(([r,v])=>(
+            <div key={r} style={{display:"flex",justifyContent:"space-between",fontSize:10,color:"var(--text4)",marginBottom:2,paddingLeft:8}}><span>GST {r}%</span><span>{fmt(v.tax)}</span></div>
+          ))}
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"var(--text3)",marginBottom:6}}><span>GST Total</span><span>{fmt(bill.gstAmt)}</span></div>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:17,fontWeight:900,paddingTop:6,borderTop:"1px solid var(--border)"}}>
+            <span>TOTAL</span><span style={{color:"var(--green)"}}>{fmt(bill.grand)}</span>
+          </div>
+        </div>
+        <div style={{textAlign:"center",marginTop:10,paddingTop:8,borderTop:"2px dashed var(--gray-border)"}}>
+          <p style={{fontSize:12,fontWeight:800,color:"var(--green)"}}>Thank you! Visit again 🙏</p>
+          <p style={{fontSize:9,color:"var(--text4)"}}>*Prices include applicable GST</p>
+        </div>
+      </div>
+      <div style={{display:"flex",gap:10}}>
+        <button className="btn btn-out" style={{flex:1,padding:12}} onClick={onClose}>← New Sale</button>
+        <button className="btn btn-green" style={{flex:1.5,padding:12,background:"#0F6E56"}} onClick={()=>window.print()}>🖨️ Print</button>
+      </div>
+    </>
+  );
+}
+
+// ─── PRODUCTS PAGE ────────────────────────────────────────────────────────────
+const emptyForm = () => ({id:"",name:"",category:"Grains",cost:"",price:"",pricePerUnit:"",weightValue:"1",weightUnit:"kg",stock:"",gst:"5",image:"📦",pricingType:"fixed",minStock:"",barcode:""});
+
+function ProductsPage({products, setProducts, showToast}) {
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm]         = useState(emptyForm());
+  const [editing, setEditing]   = useState(null);
+  const [errors, setErrors]     = useState({});
+  const [search, setSearch]     = useState("");
+  const [catF, setCatF]         = useState("All");
+  const [viewProd, setViewProd] = useState(null);
+
+  const setF = useCallback((k,v) => setForm(f => {
+    const n = {...f,[k]:v};
+    if(n.pricingType==="weight"){
+      if((k==="price"||k==="weightValue")&&n.price&&n.weightValue){
+        const pp=(parseFloat(n.price)||0)/(parseFloat(n.weightValue)||1);
+        n.pricePerUnit=pp.toFixed(pp<1?4:2);
+      }
+      if(k==="pricePerUnit"&&n.weightValue&&v) n.price=(+(parseFloat(v)*parseFloat(n.weightValue)).toFixed(2)).toString();
+    }
+    if(k==="pricingType") n.pricePerUnit="";
+    return n;
+  }), []);
+
+  const validate = () => {
+    const e = {};
+    if(!form.id.trim())             e.id="Required";
+    if(!form.name.trim())           e.name="Required";
+    if(!form.price||+form.price<=0) e.price="Must be > 0";
+    if(!editing&&products.find(p=>p.id===form.id)) e.id="ID exists";
+    if(form.pricingType==="weight"&&(!form.weightValue||+form.weightValue<=0)) e.weightValue="Required";
+    setErrors(e); return Object.keys(e).length===0;
+  };
+
+  const save = () => {
+    if(!validate()) return;
+    const ppuCalc = form.pricingType==="weight" ? (form.pricePerUnit?+form.pricePerUnit:+(+form.price/(+form.weightValue||1)).toFixed(4)) : +form.price;
+    const p = {...form,cost:+form.cost||0,price:+form.price,gst:+form.gst||0,weightValue:+form.weightValue||1,stock:+form.stock||0,pricePerUnit:ppuCalc,minStock:+form.minStock||0};
+    if(editing){ setProducts(prev=>prev.map(x=>x.id===editing?p:x)); showToast("Product updated!"); }
+    else       { setProducts(prev=>[...prev,p]); showToast("Product added!"); }
+    setForm(emptyForm()); setEditing(null); setShowForm(false); setErrors({});
+  };
+
+  const startEdit = (p) => {
+    setForm({...emptyForm(),...p,cost:String(p.cost),price:String(p.price),pricePerUnit:String(p.pricePerUnit),weightValue:String(p.weightValue),stock:String(p.stock),gst:String(p.gst),minStock:String(p.minStock||0)});
+    setEditing(p.id); setShowForm(true); setViewProd(null); setErrors({});
+  };
+  const del = (id) => { if(!window.confirm("Delete?")) return; setProducts(prev=>prev.filter(p=>p.id!==id)); showToast("Deleted","warn"); setViewProd(null); };
+
+  const cats = ["All", ...new Set(products.map(p=>p.category))];
+  const filtered = products.filter(p => {
+    const q = search.toLowerCase();
+    return(!q||p.name.toLowerCase().includes(q)||p.id.toLowerCase().includes(q)||p.category.toLowerCase().includes(q))&&(catF==="All"||p.category===catF);
+  });
+
+  return (
+    <>
+      <div className="row-between" style={{marginBottom:14}}>
+        <div>
+          <div className="section-title" style={{margin:0}}>Products</div>
+          <div style={{fontSize:11,color:"var(--text3)"}}>{products.length} items · {products.filter(p=>p.pricingType==="weight").length} weight-based</div>
+        </div>
+        <button className="btn btn-green" style={{padding:"9px 14px",fontSize:12}} onClick={()=>{setForm(emptyForm());setEditing(null);setShowForm(true);setErrors({});}}>+ Add</button>
+      </div>
+
+      <div style={{position:"relative",marginBottom:10}}>
+        <span style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",color:"var(--text4)",pointerEvents:"none"}}>🔍</span>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search…" className="input" style={{paddingLeft:38}}/>
+      </div>
+
+      <div style={{display:"flex",gap:5,overflowX:"auto",paddingBottom:6,marginBottom:12,scrollbarWidth:"none"}}>
+        {cats.map(c=>(
+          <button key={c} onClick={()=>setCatF(c)} style={{flexShrink:0,padding:"4px 11px",borderRadius:20,border:"1.5px solid",fontSize:11,fontWeight:700,cursor:"pointer",borderColor:catF===c?"var(--green-light)":"var(--gray-border)",background:catF===c?"var(--green-bg)":"#fff",color:catF===c?"var(--green)":"var(--gray)"}}>
+            {c}
+          </button>
+        ))}
+      </div>
+
+      {filtered.map(p => {
+        const m = p.cost>0?Math.round(((p.price-p.cost)/p.cost)*100):null;
+        const isLow = p.stock<=(p.minStock||(p.pricingType==="fixed"?5:2));
+        return (
+          <div key={p.id} className="card" style={{marginBottom:8,display:"flex",alignItems:"center",gap:10,cursor:"pointer"}} onClick={()=>setViewProd(p)}>
+            <span style={{fontSize:26}}>{p.image}</span>
+            <div style={{flex:1,minWidth:0}}>
+              <div style={{fontWeight:800,fontSize:13,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{p.name}</div>
+              <div style={{fontSize:10,color:"var(--text3)",display:"flex",gap:6,alignItems:"center",marginTop:2,flexWrap:"wrap"}}>
+                <Chip color={p.pricingType==="weight"?"blue":"gray"}>{p.pricingType==="weight"?"⚖️ Weight":"📦 Fixed"}</Chip>
+                {p.pricingType==="weight"?<span style={{color:"var(--blue)",fontWeight:700}}>{fmt(p.pricePerUnit)}/{p.weightUnit}</span>:<span style={{color:"var(--green)",fontWeight:700}}>{fmt(p.price)}</span>}
+                {m!==null&&<span style={{color:m>=0?"var(--green)":"var(--red)",fontWeight:700}}>{m}% margin</span>}
+              </div>
+            </div>
+            <div style={{textAlign:"right",flexShrink:0}}>
+              <Chip color={p.stock===0?"red":isLow?"amber":"green"}>{stockLbl(p)}</Chip>
+              <div style={{fontSize:9,color:"var(--text4)",marginTop:2}}>{p.gst}% GST</div>
+            </div>
+          </div>
+        );
+      })}
+      {filtered.length===0&&<div style={{textAlign:"center",padding:"2rem",color:"var(--text4)"}}>No products found</div>}
+
+      {/* Product detail modal */}
+      {viewProd && (
+        <Modal title="" onClose={()=>setViewProd(null)}>
+          <div style={{textAlign:"center",marginBottom:14}}>
+            <span style={{fontSize:48}}>{viewProd.image}</span>
+            <div style={{fontWeight:900,fontSize:18,marginTop:4}}>{viewProd.name}</div>
+            <div style={{fontSize:12,color:"var(--text3)",marginTop:2}}>{viewProd.category} · {viewProd.id}</div>
+          </div>
+          <div className="grid2" style={{marginBottom:12}}>
+            {[
+              ["Pricing",viewProd.pricingType==="weight"?"⚖️ Weight-Based":"📦 Fixed-Price"],
+              ["Package",`${viewProd.weightValue}${viewProd.weightUnit}`],
+              ["Package Price",fmt(viewProd.price)],
+              [viewProd.pricingType==="weight"?"Per Unit":"Sell Price", viewProd.pricingType==="weight"?`${fmt(viewProd.pricePerUnit)}/${viewProd.weightUnit}`:fmt(viewProd.price)],
+              ["Cost",fmt(viewProd.cost)],
+              ["Margin",viewProd.cost>0?`${Math.round(((viewProd.price-viewProd.cost)/viewProd.cost)*100)}%`:"—"],
+              ["Stock",stockLbl(viewProd)],
+              ["GST",`${viewProd.gst}%`],
+            ].map(([l,v])=>(
+              <div key={l} className="card-sm">
+                <div style={{fontSize:10,color:"var(--text3)"}}>{l}</div>
+                <div style={{fontSize:13,fontWeight:700,marginTop:2}}>{v}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{display:"flex",gap:10}}>
+            <button className="btn btn-out" style={{flex:1}} onClick={()=>setViewProd(null)}>Close</button>
+            <button className="btn btn-blue" style={{flex:1}} onClick={()=>startEdit(viewProd)}>✏️ Edit</button>
+            <button className="btn btn-red" style={{flex:1}} onClick={()=>del(viewProd.id)}>🗑️ Delete</button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Add/Edit product modal */}
+      {showForm && (
+        <Modal title={editing?"Edit Product":"New Product"} onClose={()=>{setShowForm(false);setEditing(null);setForm(emptyForm());setErrors({});}}>
+          {/* Pricing type */}
+          <div className="form-field">
+            <label className="label">Pricing Type</label>
+            <div style={{display:"flex",gap:8}}>
+              <button className={`toggle-btn${form.pricingType==="fixed"?" active":""}`} onClick={()=>setF("pricingType","fixed")}>📦 Fixed</button>
+              <button className={`toggle-btn${form.pricingType==="weight"?" active":""}`} onClick={()=>setF("pricingType","weight")}>⚖️ Weight-Based</button>
+            </div>
+          </div>
+
+          <div className="grid2">
+            <Inp label="Product ID *" value={form.id} onChange={e=>setF("id",e.target.value.toUpperCase())} disabled={!!editing} error={errors.id} placeholder="P020"/>
+            <Inp label="Name *" value={form.name} onChange={e=>setF("name",e.target.value)} error={errors.name} placeholder="Name"/>
+          </div>
+          <div className="grid2">
+            <SelField label="Category" value={form.category} onChange={e=>setF("category",e.target.value)}>
+              {CATS.map(c=><option key={c}>{c}</option>)}
+            </SelField>
+            <SelField label="GST %" value={form.gst} onChange={e=>setF("gst",e.target.value)}>
+              {GST_RATES.map(r=><option key={r} value={r}>{r}%</option>)}
+            </SelField>
+          </div>
+
+          {/* Weight-based pricing config */}
+          {form.pricingType==="weight" ? (
+            <div style={{background:"var(--blue-bg)",borderRadius:10,padding:"12px",marginBottom:12,border:"1px solid #C5D8F5"}}>
+              <div style={{fontSize:11,fontWeight:800,color:"var(--blue)",marginBottom:8}}>⚖️ Weight & Price Config</div>
+              <div className="grid2">
+                <SelField label="Weight Unit" value={form.weightUnit} onChange={e=>setF("weightUnit",e.target.value)}>
+                  {WEIGHT_UNITS.map(u=><option key={u}>{u}</option>)}
+                </SelField>
+                <Inp label={`Pkg Size (${form.weightUnit})`} type="number" min="0.001" step="0.001" value={form.weightValue} onChange={e=>setF("weightValue",e.target.value)} error={errors.weightValue} placeholder="e.g. 1"/>
+              </div>
+              <div className="grid2">
+                <Inp label="Pkg Price (₹) *" type="number" min="0" step="0.01" value={form.price} onChange={e=>setF("price",e.target.value)} error={errors.price} placeholder="e.g. 280"/>
+                <div>
+                  <Inp label={`Per ${form.weightUnit} (₹)`} type="number" min="0" step="0.0001"
+                    value={form.pricePerUnit?Number(form.pricePerUnit).toFixed(Number(form.pricePerUnit)<1?4:2):""} onChange={e=>setF("pricePerUnit",e.target.value)} placeholder="Auto"/>
+                  <div style={{fontSize:9,color:"var(--text4)",marginTop:2}}>Auto = Pkg Price ÷ Pkg Size</div>
+                </div>
+              </div>
+            </div>
+          ):(
+            <div className="grid2">
+              <Inp label="Selling Price (₹) *" type="number" min="0" step="0.01" value={form.price} onChange={e=>setF("price",e.target.value)} error={errors.price} placeholder="0.00"/>
+              <SelField label="Unit" value={form.weightUnit} onChange={e=>setF("weightUnit",e.target.value)}>
+                {["pcs","pack","dozen","bundle","bag","box"].map(u=><option key={u}>{u}</option>)}
+              </SelField>
+            </div>
+          )}
+
+          <div className="grid2">
+            <Inp label="Cost Price (₹)" type="number" min="0" value={form.cost} onChange={e=>setF("cost",e.target.value)} placeholder="0.00"/>
+            <Inp label={`Stock (${form.pricingType==="weight"?form.weightUnit:"pcs"})`} type="number" min="0" step="0.001" value={form.stock} onChange={e=>setF("stock",e.target.value)} placeholder="0"/>
+          </div>
+          <div className="grid2">
+            <Inp label="Low Stock Alert" type="number" min="0" value={form.minStock} onChange={e=>setF("minStock",e.target.value)} placeholder="e.g. 5"/>
+            <Inp label="Barcode/SKU" value={form.barcode||""} onChange={e=>setF("barcode",e.target.value)} placeholder="Optional"/>
+          </div>
+
+          {/* Live preview */}
+          {form.price&&+form.price>0&&(
+            <div style={{background:"var(--green-bg)",borderRadius:8,padding:"8px 12px",fontSize:11,marginBottom:12,display:"flex",gap:12,flexWrap:"wrap",color:"var(--green)"}}>
+              {form.pricingType==="weight"&&form.pricePerUnit&&+form.pricePerUnit>0&&<span>⚖️ <strong>{fmt(+form.pricePerUnit)}/{form.weightUnit}</strong></span>}
+              {form.cost&&+form.cost>0&&<span>📊 Margin: <strong>{Math.round(((+form.price-+form.cost)/+form.cost)*100)}%</strong></span>}
+              {+form.gst>0&&<span>🧾 +{form.gst}% GST</span>}
+            </div>
+          )}
+
+          {/* Emoji picker */}
+          <div className="form-field">
+            <label className="label">Icon</label>
+            <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
+              {ICONS.map(e=>(
+                <button key={e} onClick={()=>setF("image",e)} style={{fontSize:20,padding:"4px 7px",borderRadius:7,cursor:"pointer",border:form.image===e?"2px solid var(--green-light)":"1px solid var(--gray-border)",background:form.image===e?"var(--green-bg)":"#f8f8f8"}}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{display:"flex",gap:10}}>
+            <button className="btn btn-out" style={{flex:1}} onClick={()=>{setShowForm(false);setEditing(null);setForm(emptyForm());setErrors({});}}>Cancel</button>
+            <button className="btn btn-green" style={{flex:1.5}} onClick={save}>💾 {editing?"Update":"Save"}</button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+// ─── INVENTORY PAGE ────────────────────────────────────────────────────────────
+function InventoryPage({products, setProducts, stockHistory, setStockHistory, showToast}) {
+  const [tab, setTab]   = useState("add");
+  const [form, setForm] = useState({productId:"",qty:"",reason:"Purchase",supplier:"",notes:""});
+  const [adjModal, setAdjModal] = useState(null);
+  const [adjQty, setAdjQty]     = useState("");
+
+  const selProd = products.find(p=>p.id===form.productId);
+  const lowTh   = (p) => p.minStock>0?p.minStock:(p.pricingType==="fixed"?5:2);
+  const low     = products.filter(p=>p.stock<=lowTh(p)&&p.stock>0);
+  const out     = products.filter(p=>p.stock===0);
+  const invVal  = products.reduce((s,p)=>s+(p.pricingType==="weight"?(p.cost/p.weightValue)*p.stock:p.cost*p.stock),0);
+  const sellVal = products.reduce((s,p)=>s+(p.pricingType==="weight"?p.pricePerUnit*p.stock:p.price*p.stock),0);
+
+  const addStock = () => {
+    if(!selProd){showToast("Select a product!","error");return;}
+    const qty = parseFloat(form.qty);
+    if(!qty||qty<=0){showToast("Enter valid qty!","error");return;}
+    setProducts(prev=>prev.map(x=>x.id===form.productId?{...x,stock:+(x.stock+qty).toFixed(3)}:x));
+    setStockHistory(prev=>[{productId:selProd.id,productName:selProd.name,change:`+${qty}${selProd.pricingType==="weight"?selProd.weightUnit:""}`,numericChange:qty,reason:form.reason,date:new Date().toISOString(),type:"in",supplier:form.supplier,notes:form.notes},...prev].slice(0,500));
+    showToast(`Added ${qty}${selProd.pricingType==="weight"?selProd.weightUnit:" pcs"} to ${selProd.name}`);
+    setForm(f=>({...f,productId:"",qty:"",supplier:"",notes:""}));
+  };
+
+  const doAdjust = () => {
+    const p=adjModal; const q=parseFloat(adjQty);
+    if(isNaN(q)){showToast("Enter a number","error");return;}
+    setProducts(prev=>prev.map(x=>x.id===p.id?{...x,stock:Math.max(0,+(x.stock+q).toFixed(3))}:x));
+    setStockHistory(prev=>[{productId:p.id,productName:p.name,change:`${q>=0?"+":""}${q}${p.pricingType==="weight"?p.weightUnit:""}`,numericChange:q,reason:"Adjustment",date:new Date().toISOString(),type:q>=0?"in":"out"},...prev].slice(0,500));
+    showToast(`Adjusted: ${p.name}`,q>=0?"success":"warn");
+    setAdjModal(null); setAdjQty("");
+  };
+
+  return (
+    <>
+      <div className="section-title">Inventory</div>
+
+      {/* KPIs */}
+      <div className="grid2" style={{marginBottom:12}}>
+        {[["💰 Cost Value",fmtS(invVal),"var(--green-bg)","var(--green)"],["📈 Sell Value",fmtS(sellVal),"var(--blue-bg)","var(--blue)"],
+          ["⚠️ Low Stock",low.length,"var(--amber-bg)","var(--amber)"],["🚫 Out of Stock",out.length,"var(--red-bg)","var(--red)"]].map(([l,v,bg,c])=>(
+          <div key={l} className="kpi" style={{background:bg}}>
+            <div style={{fontSize:10,color:c,fontWeight:700,marginBottom:4}}>{l}</div>
+            <div style={{fontSize:18,fontWeight:900,color:c}}>{v}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Low stock alerts */}
+      {(low.length>0||out.length>0)&&(
+        <div className="alert-banner">
+          <div style={{fontWeight:800,color:"var(--amber)",fontSize:12,marginBottom:6}}>⚠️ Restock Needed ({low.length+out.length} items)</div>
+          <div style={{display:"flex",flexWrap:"wrap",gap:5}}>
+            {[...out,...low].slice(0,6).map(p=>(
+              <button key={p.id} onClick={()=>{setForm(f=>({...f,productId:p.id}));setTab("add");}} style={{padding:"3px 10px",borderRadius:16,background:"#fff",fontSize:11,fontWeight:700,color:p.stock===0?"var(--red)":"var(--amber)",border:`1px solid ${p.stock===0?"var(--red-border)":"var(--amber-border)"}`,cursor:"pointer"}}>
+                {p.image} {p.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tabs */}
+      <div className="tab-bar">
+        {[["add","📥 Add Stock"],["levels","📊 Levels"],["history","📜 History"]].map(([k,l])=>(
+          <button key={k} className={`tab-btn${tab===k?" active":""}`} onClick={()=>setTab(k)}>{l}</button>
+        ))}
+      </div>
+
+      {tab==="add"&&(
+        <div className="card">
+          <div style={{fontWeight:800,fontSize:14,marginBottom:12}}>📥 Stock Entry</div>
+          <SelField label="Product" value={form.productId} onChange={e=>setForm(f=>({...f,productId:e.target.value}))}>
+            <option value="">Choose product…</option>
+            {products.map(p=><option key={p.id} value={p.id}>{p.image} {p.name} ({p.pricingType==="weight"?"⚖️":"📦"}) — {stockLbl(p)}</option>)}
+          </SelField>
+
+          {selProd&&(
+            <div style={{background:"var(--gray-bg)",borderRadius:8,padding:"8px 10px",marginBottom:10,fontSize:11}}>
+              <div style={{display:"flex",justifyContent:"space-between",marginBottom:4}}>
+                <Chip color={selProd.pricingType==="weight"?"blue":"gray"}>{selProd.pricingType==="weight"?"⚖️ Weight":"📦 Fixed"}</Chip>
+                <strong style={{color:"var(--green)"}}>Stock: {stockLbl(selProd)}</strong>
+              </div>
+              {selProd.pricingType==="weight"&&(
+                <div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:4}}>
+                  <span style={{background:"var(--blue-bg)",color:"var(--blue)",padding:"2px 8px",borderRadius:8,fontWeight:700}}>{fmt(selProd.pricePerUnit)}/{selProd.weightUnit}</span>
+                  <span style={{background:"var(--gray-bg)",color:"var(--gray)",padding:"2px 8px",borderRadius:8}}>Cost: {fmt(selProd.cost/selProd.weightValue)}/{selProd.weightUnit}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="form-field">
+            <label className="label">Qty to Add ({selProd?.pricingType==="weight"?selProd.weightUnit:"pcs"})</label>
+            <input type="number" min="0" step={selProd?.pricingType==="weight"?"0.01":"1"} value={form.qty}
+              onChange={e=>setForm(f=>({...f,qty:e.target.value}))} placeholder="Enter quantity" className="input" style={{fontSize:18,fontWeight:700,textAlign:"center"}}/>
+            {selProd&&form.qty&&parseFloat(form.qty)>0&&(
+              <div style={{fontSize:11,color:"var(--green)",marginTop:4,fontWeight:700}}>
+                New total: {+(selProd.stock+parseFloat(form.qty)).toFixed(3)}{selProd.pricingType==="weight"?selProd.weightUnit:" pcs"} &nbsp;·&nbsp;
+                Value: {fmt((selProd.pricingType==="weight"?(selProd.cost/selProd.weightValue):selProd.cost)*parseFloat(form.qty))}
+              </div>
+            )}
+          </div>
+
+          <SelField label="Reason" value={form.reason} onChange={e=>setForm(f=>({...f,reason:e.target.value}))}>
+            {["Purchase","Return","Adjustment","Opening Stock","Transfer In","Supplier Credit"].map(r=><option key={r}>{r}</option>)}
+          </SelField>
+          <Inp label="Supplier (optional)" value={form.supplier} onChange={e=>setForm(f=>({...f,supplier:e.target.value}))} placeholder="Supplier name"/>
+          <Inp label="Notes (optional)" value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} placeholder="Any remarks"/>
+          <button className="btn btn-green btn-full" onClick={addStock} style={{marginTop:4}}>📥 Add to Inventory</button>
+        </div>
+      )}
+
+      {tab==="levels"&&(
+        <div className="card">
+          <div style={{fontWeight:800,fontSize:14,marginBottom:12}}>📊 Stock Levels</div>
+          {[...products].sort((a,b)=>a.stock-b.stock).map(p=>{
+            const th = lowTh(p);
+            const pct = Math.min(100,(p.stock/Math.max(p.stock,th*4,20))*100);
+            const isLow = p.stock<=th&&p.stock>0;
+            return (
+              <div key={p.id} style={{display:"flex",alignItems:"center",gap:8,marginBottom:10}}>
+                <span style={{fontSize:18}}>{p.image}</span>
+                <div style={{width:80,flexShrink:0}}>
+                  <div style={{fontSize:11,fontWeight:700,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{p.name}</div>
+                  {p.pricingType==="weight"&&<div style={{fontSize:9,color:"var(--blue)"}}>{fmt(p.pricePerUnit)}/{p.weightUnit}</div>}
+                </div>
+                <div className="stock-bar">
+                  <div className="stock-fill" style={{width:`${pct}%`,background:p.stock===0?"var(--red)":isLow?"var(--amber-border)":"var(--green-light)"}}/>
+                </div>
+                <span style={{fontSize:10,minWidth:50,textAlign:"right",fontWeight:700,color:p.stock===0?"var(--red)":isLow?"var(--amber)":"var(--text2)"}}>{stockLbl(p)}</span>
+                <button onClick={()=>{setAdjModal(p);setAdjQty("");}} style={{fontSize:10,padding:"2px 6px",borderRadius:6,border:"1px solid var(--gray-border)",background:"#fff",cursor:"pointer",flexShrink:0}}>±</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {tab==="history"&&(
+        <div className="card" style={{padding:0,overflow:"hidden"}}>
+          <div style={{padding:"10px 12px",borderBottom:"1px solid var(--border)",fontWeight:800,fontSize:13}}>📜 Stock History ({stockHistory.length})</div>
+          {stockHistory.length===0?<div style={{textAlign:"center",padding:"1.5rem",color:"var(--text4)"}}>No stock movements yet</div>:
+            stockHistory.slice(0,60).map((h,i)=>(
+              <div key={i} style={{display:"flex",alignItems:"center",gap:10,padding:"9px 12px",borderBottom:"1px solid var(--border)"}}>
+                <div style={{width:28,height:28,borderRadius:7,background:h.type==="in"?"var(--green-bg)":"var(--red-bg)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:14,flexShrink:0}}>
+                  {h.type==="in"?"📥":"📤"}
+                </div>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:12,fontWeight:700,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{h.productName}</div>
+                  <div style={{fontSize:9,color:"var(--text3)"}}>{h.reason}{h.supplier?` · ${h.supplier}`:""} · {new Date(h.date).toLocaleDateString("en-IN")}</div>
+                </div>
+                <span style={{fontWeight:800,fontSize:13,color:String(h.change).startsWith("+")?"var(--green)":"var(--red)",flexShrink:0}}>{h.change}</span>
+              </div>
+            ))
+          }
+        </div>
+      )}
+
+      {adjModal&&(
+        <Modal title={`Adjust: ${adjModal.name}`} onClose={()=>setAdjModal(null)}>
+          <div style={{background:"var(--gray-bg)",borderRadius:8,padding:"8px 10px",marginBottom:12,fontSize:12}}>
+            <div style={{fontWeight:700}}>{adjModal.image} Current: <strong>{stockLbl(adjModal)}</strong></div>
+            {adjModal.pricingType==="weight"&&<div style={{color:"var(--blue)",fontSize:11,marginTop:2}}>{fmt(adjModal.pricePerUnit)}/{adjModal.weightUnit}</div>}
+          </div>
+          <Inp label={`Adjustment (+add / -reduce) in ${adjModal.pricingType==="weight"?adjModal.weightUnit:"pcs"}`} type="number" step={adjModal.pricingType==="weight"?"0.01":"1"} value={adjQty} onChange={e=>setAdjQty(e.target.value)} placeholder="+10 or -5"/>
+          {adjQty&&!isNaN(parseFloat(adjQty))&&(
+            <div style={{fontSize:12,color:"var(--green)",fontWeight:700,marginBottom:8}}>New stock: {+(adjModal.stock+parseFloat(adjQty)).toFixed(3)}{adjModal.pricingType==="weight"?adjModal.weightUnit:""}</div>
+          )}
+          <div style={{display:"flex",gap:10}}>
+            <button className="btn btn-out" style={{flex:1}} onClick={()=>setAdjModal(null)}>Cancel</button>
+            <button className="btn btn-green" style={{flex:1}} onClick={doAdjust}>Apply</button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+// ─── DASHBOARD ────────────────────────────────────────────────────────────────
+function DashboardPage({bills, products, onExport}) {
+  const [tab, setTab] = useState("overview");
+
+  const now=new Date(); const d90=new Date(now); d90.setDate(d90.getDate()-90);
+  const recent=bills.filter(b=>new Date(b.date)>=d90);
+
+  const totalRev   =+recent.reduce((s,b)=>s+b.grand,0).toFixed(2);
+  const totalProfit=+recent.reduce((s,b)=>s+(b.grand-b.cost),0).toFixed(2);
+  const totalOrders=recent.length;
+  const avgOrder   =totalOrders?+(totalRev/totalOrders).toFixed(2):0;
+
+  const prodMap={};
+  recent.forEach(b=>b.items.forEach(i=>{
+    if(!prodMap[i.id]) prodMap[i.id]={name:i.name,icon:i.image,revenue:0,qty:0,units:"",pricingType:i.pricingType,profit:0};
+    prodMap[i.id].revenue+=i.total; prodMap[i.id].qty+=i.pricingType==="weight"?(i.weightInput||0):(i.qty||0);
+    prodMap[i.id].units=i.pricingType==="weight"?i.weightUnit:"pcs"; prodMap[i.id].profit+=i.total-i.costTotal;
+  }));
+  const topProds=Object.values(prodMap).sort((a,b)=>b.revenue-a.revenue).slice(0,8);
+
+  const catMap={};
+  recent.forEach(b=>b.items.forEach(i=>{ if(!catMap[i.category]) catMap[i.category]={name:i.category,value:0}; catMap[i.category].value+=i.total; }));
+  const catData=Object.values(catMap).sort((a,b)=>b.value-a.value);
+
+  // Monthly chart
+  const monthMap={};
+  recent.forEach(b=>{
+    const k=new Date(b.date).toLocaleDateString("en-IN",{month:"short",year:"2-digit"});
+    if(!monthMap[k]) monthMap[k]={name:k,Rev:0,Profit:0,ord:new Date(b.date).getTime()};
+    monthMap[k].Rev=+(monthMap[k].Rev+b.grand).toFixed(2);
+    monthMap[k].Profit=+(monthMap[k].Profit+(b.grand-b.cost)).toFixed(2);
+  });
+  const chartData=Object.values(monthMap).sort((a,b)=>a.ord-b.ord).slice(-6);
+
+  // Daily trend (last 14 days)
+  const d14=new Date(now); d14.setDate(d14.getDate()-14);
+  const dayMap={};
+  bills.filter(b=>new Date(b.date)>=d14).forEach(b=>{
+    const k=new Date(b.date).toLocaleDateString("en-IN",{day:"2-digit",month:"short"});
+    if(!dayMap[k]) dayMap[k]={name:k,Rev:0,ord:new Date(b.date).getTime()};
+    dayMap[k].Rev=+(dayMap[k].Rev+b.grand).toFixed(2);
+  });
+  const trendData=Object.values(dayMap).sort((a,b)=>a.ord-b.ord);
+
+  return (
+    <>
+      <div className="row-between" style={{marginBottom:14}}>
+        <div className="section-title" style={{margin:0}}>Reports</div>
+        <button className="excel-btn" onClick={onExport}>📊 Export Excel</button>
+      </div>
+
+      {/* KPIs */}
+      <div className="grid2" style={{marginBottom:12}}>
+        {[["📈 Revenue",fmtS(totalRev),"var(--green-bg)","var(--green)"],["💰 Profit",fmtS(totalProfit),"var(--blue-bg)","var(--blue)"],
+          ["🧾 Orders",totalOrders,"var(--amber-bg)","var(--amber)"],["📦 Avg Order",fmtS(avgOrder),"#EEEDFE","#534AB7"]].map(([l,v,bg,c])=>(
+          <div key={l} className="kpi" style={{background:bg}}>
+            <div style={{fontSize:10,color:c,fontWeight:700,marginBottom:4}}>{l}</div>
+            <div style={{fontSize:18,fontWeight:900,color:c}}>{v}</div>
+            <div style={{fontSize:9,color:c,opacity:0.7}}>Last 90 days</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="tab-bar">
+        {[["overview","📊 Overview"],["products","🏆 Top Items"],["trends","📈 Trends"]].map(([k,l])=>(
+          <button key={k} className={`tab-btn${tab===k?" active":""}`} onClick={()=>setTab(k)}>{l}</button>
+        ))}
+      </div>
+
+      {tab==="overview"&&(
+        <>
+          <div className="card" style={{marginBottom:12}}>
+            <div style={{fontWeight:800,fontSize:13,marginBottom:10}}>Monthly Revenue & Profit</div>
+            <div style={{height:200}}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{top:5,right:5,bottom:5,left:-10}}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#F0F0F0"/>
+                  <XAxis dataKey="name" fontSize={9} tick={{fill:"#aaa"}}/>
+                  <YAxis fontSize={9} tick={{fill:"#aaa"}} tickFormatter={v=>`₹${(v/1000).toFixed(0)}k`}/>
+                  <Tooltip formatter={v=>[fmt(v)]} contentStyle={{fontSize:11,borderRadius:8}}/>
+                  <Legend wrapperStyle={{fontSize:10}}/>
+                  <Bar dataKey="Rev" name="Revenue" fill="#1D9E75" radius={[4,4,0,0]}/>
+                  <Bar dataKey="Profit" fill="#3266AD" radius={[4,4,0,0]}/>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+
+          <div className="card">
+            <div style={{fontWeight:800,fontSize:13,marginBottom:10}}>Category Breakdown</div>
+            <div style={{height:180}}>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={catData} cx="50%" cy="50%" outerRadius={70} dataKey="value" fontSize={9} label={({percent})=>`${(percent*100).toFixed(0)}%`} labelLine={false}>
+                    {catData.map((e,i)=><Cell key={i} fill={COLORS[i%COLORS.length]}/>)}
+                  </Pie>
+                  <Tooltip formatter={v=>[fmtS(v)]}/>
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:5,marginTop:8}}>
+              {catData.slice(0,6).map((c,i)=>(
+                <span key={c.name} style={{display:"flex",alignItems:"center",gap:3,fontSize:9,color:"var(--text3)"}}>
+                  <span style={{width:8,height:8,borderRadius:2,background:COLORS[i%COLORS.length],display:"inline-block"}}/>
+                  {c.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+
+      {tab==="products"&&(
+        <div className="card" style={{padding:0,overflow:"hidden"}}>
+          {topProds.map((p,i)=>(
+            <div key={p.name} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 12px",borderBottom:"1px solid var(--border)"}}>
+              <span style={{fontSize:10,fontWeight:900,color:"var(--text4)",width:16,textAlign:"center"}}>{i+1}</span>
+              <span style={{fontSize:22}}>{p.icon}</span>
+              <div style={{flex:1,minWidth:0}}>
+                <div style={{fontSize:12,fontWeight:700,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{p.name}</div>
+                <div style={{fontSize:10,color:"var(--text3)"}}>{p.qty.toFixed(p.pricingType==="weight"?2:0)} {p.units}</div>
+              </div>
+              <div style={{textAlign:"right",flexShrink:0}}>
+                <div style={{fontSize:12,fontWeight:800,color:"var(--green)"}}>{fmtS(p.revenue)}</div>
+                <div style={{fontSize:9,color:"var(--text3)"}}>{(p.revenue/totalRev*100).toFixed(1)}%</div>
+              </div>
+            </div>
+          ))}
+          {topProds.length===0&&<div style={{textAlign:"center",padding:"1.5rem",color:"var(--text4)"}}>No sales data yet</div>}
+        </div>
+      )}
+
+      {tab==="trends"&&(
+        <div className="card">
+          <div style={{fontWeight:800,fontSize:13,marginBottom:10}}>Daily Revenue — Last 14 Days</div>
+          <div style={{height:220}}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={trendData} margin={{top:5,right:5,bottom:20,left:-10}}>
+                <defs>
+                  <linearGradient id="rg" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%"  stopColor="#1D9E75" stopOpacity={0.25}/>
+                    <stop offset="95%" stopColor="#1D9E75" stopOpacity={0}/>
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#F0F0F0"/>
+                <XAxis dataKey="name" fontSize={9} tick={{fill:"#aaa"}} angle={-40} textAnchor="end"/>
+                <YAxis fontSize={9} tick={{fill:"#aaa"}} tickFormatter={v=>`₹${(v/1000).toFixed(0)}k`}/>
+                <Tooltip formatter={v=>[fmt(v),"Revenue"]} contentStyle={{fontSize:11,borderRadius:8}}/>
+                <Area type="monotone" dataKey="Rev" name="Revenue" stroke="#1D9E75" strokeWidth={2.5} fill="url(#rg)"/>
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="grid3" style={{marginTop:10}}>
+            {[["Peak",trendData.length?fmtS(Math.max(...trendData.map(d=>d.Rev))):"—","📈"],
+              ["Lowest",trendData.length?fmtS(Math.min(...trendData.map(d=>d.Rev))):"—","📉"],
+              ["Avg",trendData.length?fmtS(trendData.reduce((s,d)=>s+d.Rev,0)/trendData.length):"—","📊"]].map(([l,v,ic])=>(
+              <div key={l} className="card-sm" style={{textAlign:"center"}}>
+                <div style={{fontSize:18}}>{ic}</div>
+                <div style={{fontSize:9,color:"var(--text3)"}}>{l}</div>
+                <div style={{fontSize:13,fontWeight:800,color:"var(--green)"}}>{v}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ─── SETTINGS ─────────────────────────────────────────────────────────────────
+function SettingsPage({showToast, onLogout, products, bills, stockHistory}) {
+  const [pinF,setPinF]   = useState({current:"",new1:"",new2:""});
+  const [passF,setPassF] = useState({current:"",new1:"",new2:""});
+
+  const changePin = () => {
+    if(hashPin(pinF.current)!==ADMIN.pinHash){showToast("Wrong PIN!","error");return;}
+    if(pinF.new1!==pinF.new2){showToast("PINs don't match!","error");return;}
+    if(!/^\d{4}$/.test(pinF.new1)){showToast("PIN must be 4 digits!","error");return;}
+    ADMIN.pinHash=hashPin(pinF.new1); showToast("🔐 PIN updated!"); setPinF({current:"",new1:"",new2:""});
+  };
+  const changePass = () => {
+    if(hashPin(passF.current)!==ADMIN.passHash){showToast("Wrong password!","error");return;}
+    if(passF.new1!==passF.new2){showToast("Passwords don't match!","error");return;}
+    if(passF.new1.length<6){showToast("Min 6 characters!","error");return;}
+    ADMIN.passHash=hashPin(passF.new1); showToast("🔑 Password updated!"); setPassF({current:"",new1:"",new2:""});
+  };
+
+  const storageUsed = () => {
+    try {
+      let total = 0;
+      for(const k in localStorage) { if(k.startsWith("fm_")) total += (localStorage[k]||"").length; }
+      return (total / 1024).toFixed(1) + " KB";
+    } catch { return "N/A"; }
+  };
+
+  const clearData = () => {
+    if(!window.confirm("⚠️ This will clear ALL data (products, sales, history) and reload with seed data. Continue?")) return;
+    Object.values(KEYS).forEach(k => localStorage.removeItem(k));
+    window.location.reload();
+  };
+
+  return (
+    <>
+      <div className="section-title">Settings</div>
+
+      {/* Export */}
+      <div className="card" style={{marginBottom:12}}>
+        <div style={{fontWeight:800,fontSize:14,marginBottom:4}}>📊 Export to Excel</div>
+        <p style={{fontSize:12,color:"var(--text3)",marginBottom:10}}>Download all data as an Excel workbook with 5 sheets: Products, Sales, Bill Summary, Stock History, Dashboard.</p>
+        <button className="excel-btn btn-full" style={{padding:12,fontSize:13,borderRadius:10}} onClick={()=>exportToExcel(products,bills,stockHistory)}>
+          📊 Download Excel (.xlsx)
+        </button>
+      </div>
+
+      {/* Storage info */}
+      <div className="card" style={{marginBottom:12}}>
+        <div style={{fontWeight:800,fontSize:14,marginBottom:10}}>💾 Local Storage</div>
+        <div className="grid2">
+          {[["Products",products.length+" SKUs"],["Bills",bills.length+" records"],["Stock History",stockHistory.length+" entries"],["Storage Used",storageUsed()]].map(([l,v])=>(
+            <div key={l} className="card-sm">
+              <div style={{fontSize:10,color:"var(--text3)"}}>{l}</div>
+              <div style={{fontSize:12,fontWeight:700,marginTop:2}}>{v}</div>
+            </div>
+          ))}
+        </div>
+        <button className="btn btn-red btn-full" style={{marginTop:10}} onClick={clearData}>🗑️ Clear All Data &amp; Reset</button>
+      </div>
+
+      {/* Install PWA */}
+      <div className="card" style={{marginBottom:12,background:"linear-gradient(135deg,var(--green-bg),#F0FBF7)",border:"1px solid var(--green-mid)"}}>
+        <div style={{fontWeight:800,fontSize:14,marginBottom:4,color:"var(--green)"}}>📱 Install as Mobile App</div>
+        <p style={{fontSize:12,color:"var(--text2)",marginBottom:8}}>Add FreshMart to your home screen for offline access:</p>
+        <div style={{fontSize:12,color:"var(--text2)",lineHeight:1.8}}>
+          <div>📱 <strong>iPhone/iPad:</strong> Safari → Share → "Add to Home Screen"</div>
+          <div>🤖 <strong>Android:</strong> Chrome → Menu (⋮) → "Add to Home Screen"</div>
+        </div>
+      </div>
+
+      {/* Change PIN */}
+      <div className="card" style={{marginBottom:12}}>
+        <div style={{fontWeight:800,fontSize:14,marginBottom:10}}>🔐 Change PIN</div>
+        <div className="grid3">
+          {[["Current","current"],["New","new1"],["Confirm","new2"]].map(([l,k])=>(
+            <div key={k}><label className="label">{l}</label>
+              <input type="password" maxLength={4} value={pinF[k]} onChange={e=>setPinF(f=>({...f,[k]:e.target.value.replace(/\D/g,"").slice(0,4)}))} placeholder="••••" className="input" style={{textAlign:"center",letterSpacing:6,fontSize:20}}/>
+            </div>
+          ))}
+        </div>
+        <button className="btn btn-green" style={{marginTop:10}} onClick={changePin}>Update PIN</button>
+      </div>
+
+      {/* Change password */}
+      <div className="card" style={{marginBottom:12}}>
+        <div style={{fontWeight:800,fontSize:14,marginBottom:10}}>🔑 Change Password</div>
+        <div className="grid3">
+          {[["Current","current"],["New","new1"],["Confirm","new2"]].map(([l,k])=>(
+            <div key={k}><label className="label">{l}</label>
+              <input type="password" value={passF[k]} onChange={e=>setPassF(f=>({...f,[k]:e.target.value}))} placeholder={l} className="input"/>
+            </div>
+          ))}
+        </div>
+        <button className="btn btn-blue" style={{marginTop:10}} onClick={changePass}>Update Password</button>
+      </div>
+
+      {/* System info */}
+      <div className="card" style={{marginBottom:12}}>
+        <div style={{fontWeight:800,fontSize:14,marginBottom:10}}>ℹ️ System Info</div>
+        <div className="grid2">
+          {[["App","FreshMart POS"],["Version","v3.0 Mobile PWA"],["Data Storage","Browser localStorage"],["Excel Export","SheetJS (client-side)"],["Auth","Simulated (demo)"],["GST","India: 0,5,12,18,28%"]].map(([l,v])=>(
+            <div key={l} className="card-sm">
+              <div style={{fontSize:9,color:"var(--text3)",fontWeight:700}}>{l}</div>
+              <div style={{fontSize:11,fontWeight:600,marginTop:2}}>{v}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <button className="btn btn-out btn-full" style={{padding:12,marginBottom:20}} onClick={onLogout}>🚪 Logout</button>
+    </>
+  );
+}
+
+// ─── ROOT CONTROLLER ──────────────────────────────────────────────────────────
+// Uses a single React root with a top-level screen state.
+// Auth screens render in #auth-root (position:fixed, full screen, no clipping).
+// App shell renders in #app-root (height:100dvh, overflow:hidden for POS layout).
+// Switching between them via DOM show/hide keeps both trees mounted & data intact.
+
+const authRoot = ReactDOM.createRoot(document.getElementById("auth-root"));
+const appRoot  = ReactDOM.createRoot(document.getElementById("app-root"));
+
+function showAuthScreen() {
+  document.getElementById("auth-root").style.display = "";
+  document.getElementById("app-root").style.display  = "none";
+}
+function showAppScreen() {
+  document.getElementById("auth-root").style.display = "none";
+  document.getElementById("app-root").style.display  = "";
+}
+
+function mountApp() {
+  appRoot.render(
+    <AppShell onLogout={() => {
+      showAuthScreen();
+      authRoot.render(<AuthScreen/>);
+    }}/>
+  );
+}
+
+function AuthScreen() {
+  return <LoginPage onLogin={() => {
+    mountApp();   // fresh AppShell mount on every login
+    showAppScreen();
+  }}/>;
+}
+
+authRoot.render(<AuthScreen/>);
+showAuthScreen();
+</script>
+</body>
+</html>
